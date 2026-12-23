@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'location.dart';
 import 'main.dart';
 
 const token =
@@ -58,19 +59,17 @@ class _TripState extends State<Trip> {
 
   Future<void> track() async {
     try {
-      var p = await Geolocator.checkPermission();
-      if (p == LocationPermission.denied) {
-        p = await Geolocator.requestPermission();
-      }
-      if (!mounted ||
-          p == LocationPermission.denied ||
-          p == LocationPermission.deniedForever) {
-        return;
-      }
-      gps = Geolocator.getPositionStream().listen((x) {
+      if (!await allowLocation() || !mounted) return;
+      gps = Geolocator.getPositionStream(locationSettings: riderLocationSettings)
+          .listen((x) {
         if (mounted) setState(() => me = LatLng(x.latitude, x.longitude));
       }, onError: (_) {});
     } catch (_) {}
+  }
+
+  LatLng? saved(String which) {
+    final lat = job!['${which}_lat'] as num?, lng = job!['${which}_lng'] as num?;
+    return lat == null || lng == null ? null : LatLng(lat.toDouble(), lng.toDouble());
   }
 
   Future<void> load() async {
@@ -83,8 +82,9 @@ class _TripState extends State<Trip> {
         return;
       }
       setState(() => job = Map<String, dynamic>.from(found.first as Map));
-      final a = await locate(job!['pickup_address'] as String);
-      final b = await locate(job!['dropoff_address'] as String);
+      // Use the pins the business set; search the address only if there are none.
+      final a = saved('pickup') ?? await locate(job!['pickup_address'] as String);
+      final b = saved('dropoff') ?? await locate(job!['dropoff_address'] as String);
       final toCustomer =
           ['picked_up', 'at_customer'].contains(job!['rider_stage']);
       final d = await mapbox(

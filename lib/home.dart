@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'location.dart';
 import 'main.dart';
 import 'profile.dart';
 import 'earnings.dart';
@@ -24,6 +26,10 @@ class _ShellState extends State<Shell> {
   bool busy = false;
   String? error;
   Timer? timer;
+  StreamSubscription<Position>? gps;
+  DateTime? sentAt;
+  bool starting = false;
+  bool locationBlocked = false;
 
   @override
   void initState() {
@@ -35,7 +41,54 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     timer?.cancel();
+    gps?.cancel();
     super.dispose();
+  }
+
+  /// Sends the position while online or on a delivery, and stops otherwise.
+  Future<void> share() async {
+    final needed = me != null &&
+        (me!['online'] == true ||
+            jobs.any((j) =>
+                const ['accepted', 'at_pickup', 'picked_up', 'at_customer']
+                    .contains(j['rider_stage']) &&
+                const ['pending', 'in_transit', 'delayed'].contains(j['status'])));
+    if (!needed) {
+      final old = gps;
+      gps = null;
+      sentAt = null;
+      await old?.cancel();
+      return;
+    }
+    if (gps != null || starting) return;
+    starting = true;
+    try {
+      final allowed = await allowLocation();
+      if (!mounted) return;
+      setState(() => locationBlocked = !allowed);
+      if (!allowed) return;
+      gps = Geolocator.getPositionStream(locationSettings: riderLocationSettings)
+          .listen(send, onError: (_) {
+        gps?.cancel();
+        gps = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => locationBlocked = true);
+    } finally {
+      starting = false;
+    }
+  }
+
+  Future<void> send(Position p) async {
+    final now = DateTime.now();
+    if (sentAt != null && now.difference(sentAt!).inSeconds < 8) return;
+    sentAt = now;
+    try {
+      await db.rpc('update_my_location',
+          params: {'p_lat': p.latitude, 'p_lng': p.longitude});
+    } catch (_) {
+      // Offline for a moment; the next position is sent again.
+    }
   }
 
   DateTime get midnight {
@@ -77,6 +130,7 @@ class _ShellState extends State<Shell> {
         loading = false;
         error = null;
       });
+      unawaited(share());
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -264,6 +318,10 @@ class _ShellState extends State<Shell> {
             onPressed: () => setState(() => tab = 1),
             child: const Text('See all →')),
       ]),
+      if (locationBlocked)
+        const Text(
+            'Turn on location and allow KIVO Rider to use it, so businesses can see you.',
+            style: TextStyle(color: Colors.red)),
       if (requests.isEmpty)
         Text(isOnline ? 'No requests yet.' : 'Go online to see open requests.'),
       ...requests.take(2).map(job),
