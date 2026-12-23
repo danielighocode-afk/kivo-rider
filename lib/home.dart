@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart';
 import 'profile.dart';
+import 'earnings.dart';
+import 'trip.dart';
 
 typedef Row_ = Map<String, dynamic>;
 
@@ -17,6 +19,7 @@ class _ShellState extends State<Shell> {
   Row_? me;
   List<Row_> jobs = [];
   Duration online = Duration.zero;
+  String? photo;
   bool loading = true;
   bool busy = false;
   String? error;
@@ -53,6 +56,10 @@ class _ShellState extends State<Shell> {
       var list = <Row_>[];
       var total = Duration.zero;
       if (profile != null) {
+        final path = profile['avatar_path'] as String?;
+        if (path != null && photo == null) {
+          photo = await db.storage.from('rider-files').createSignedUrl(path, 3600);
+        }
         list = List<Row_>.from(await db.rpc('rider_deliveries') as List);
         final sessions = await db.from('rider_sessions').select().or(
             'ended_at.is.null,ended_at.gte.${midnight.toUtc().toIso8601String()}');
@@ -128,9 +135,13 @@ class _ShellState extends State<Shell> {
         ])),
       );
 
+  void open(Row_ j) => Navigator.push(context,
+          MaterialPageRoute<void>(builder: (_) => Trip(id: j['id'] as String)))
+      .then((_) => load());
+
   Widget job(Row_ j) {
     final isNew = j['rider_stage'] == null && j['status'] == 'pending';
-    return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return GestureDetector(onTap: () => open(j), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         const Icon(Icons.storefront, color: purple, size: 36),
         const SizedBox(width: 10),
@@ -157,13 +168,16 @@ class _ShellState extends State<Shell> {
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: busy
                       ? null
-                      : () => run('accept_delivery', {'p_id': j['id']}),
+                      : () async {
+                          await run('accept_delivery', {'p_id': j['id']});
+                          if (mounted) open(j);
+                        },
                   child: const Text('Accept'))),
         ])
       else
         Text('Status: ${j['rider_stage'] ?? j['status']}',
             style: const TextStyle(color: purple)),
-    ]));
+    ])));
   }
 
   Widget page(List<Widget> children) => SafeArea(
@@ -203,8 +217,15 @@ class _ShellState extends State<Shell> {
             icon: const Icon(Icons.notifications_none)),
         IconButton(
             onPressed: () => setState(() => tab = 3),
-            icon: const CircleAvatar(child: Icon(Icons.person))),
+            icon: CircleAvatar(
+                backgroundImage: photo == null
+                    ? const AssetImage('assets/images/avatar.jpg')
+                        as ImageProvider
+                    : NetworkImage(photo!))),
       ]),
+      Text('Hello, ${me?['name']} 👋',
+          style: const TextStyle(
+              color: navy, fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 12),
       card(
           color: purple,
@@ -265,8 +286,8 @@ class _ShellState extends State<Shell> {
             if (jobs.isEmpty) const Text('No deliveries yet.'),
             ...jobs.map(job),
           ]),
-        2 => const Center(child: Text('Earnings comes in stage 5.')),
-        _ => const Profile(),
+        2 => Earnings(jobs: jobs),
+        _ => Profile(onTab: (i) => setState(() => tab = i)),
       },
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(

@@ -4,7 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart';
 
 class Profile extends StatefulWidget {
-  const Profile({super.key});
+  const Profile({super.key, this.onTab});
+  final void Function(int)? onTab;
   @override
   State<Profile> createState() => _ProfileState();
 }
@@ -115,21 +116,45 @@ class _ProfileState extends State<Profile> {
                 child: GestureDetector(
                   onTap: () => _upload('photo'),
                   child: CircleAvatar(
-                    radius: 52,
-                    backgroundImage:
-                        photo == null ? null : NetworkImage(photo!),
-                    child: photo == null
-                        ? const Icon(Icons.add_a_photo, size: 32)
-                        : null,
+                    radius: 56,
+                    backgroundImage: photo == null
+                        ? const AssetImage('assets/images/avatar.jpg')
+                            as ImageProvider
+                        : NetworkImage(photo!),
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text('${row['name']}\n${row['phone']}\nStatus: $status',
+              const Text('Tap the picture to change it',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 11)),
+              Text('${row['name']}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      color: navy, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 16),
+                      color: navy, fontSize: 22, fontWeight: FontWeight.w800)),
+              Center(
+                  child: Chip(
+                      avatar: Icon(
+                          status == 'verified'
+                              ? Icons.verified
+                              : Icons.hourglass_empty,
+                          color: status == 'verified' ? Colors.green : orange),
+                      label: Text(status == 'verified'
+                          ? 'Verified Rider'
+                          : 'Status: $status'))),
+              ListTile(
+                  leading: const Icon(Icons.local_shipping, color: purple),
+                  title: const Text('My Deliveries'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => widget.onTab?.call(1)),
+              ListTile(
+                  leading: const Icon(Icons.account_balance_wallet, color: purple),
+                  title: const Text('Earnings History'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => widget.onTab?.call(2)),
+              ExpansionTile(
+                  leading: const Icon(Icons.two_wheeler, color: purple),
+                  title: const Text('Vehicle Information'),
+                  childrenPadding: const EdgeInsets.all(8),
+                  children: [
               TextField(
                   controller: vehicle,
                   decoration: const InputDecoration(
@@ -147,6 +172,12 @@ class _ProfileState extends State<Profile> {
                           }).eq('id', uid),
                       'Saved'),
                   child: const Text('Save vehicle')),
+]),
+              ExpansionTile(
+                  leading: const Icon(Icons.description, color: purple),
+                  title: const Text('Documents'),
+                  childrenPadding: const EdgeInsets.all(8),
+                  children: [
               _document('government_id', 'Government ID'),
               _document('vehicle_papers', 'Vehicle papers'),
               if (status == 'unverified' || status == 'rejected')
@@ -158,7 +189,12 @@ class _ProfileState extends State<Profile> {
                             'Sent for approval')
                         : null,
                     child: const Text('Submit for approval')),
-              const Divider(height: 40),
+]),
+              ExpansionTile(
+                  leading: const Icon(Icons.settings, color: purple),
+                  title: const Text('Settings'),
+                  childrenPadding: const EdgeInsets.all(8),
+                  children: [
               const Text('Employed by a business? Enter their invite code.'),
               const SizedBox(height: 8),
               TextField(
@@ -171,7 +207,16 @@ class _ProfileState extends State<Profile> {
                           params: {'p_code': code.text.trim()}),
                       'You joined the business'),
                   child: const Text('Join business')),
-              TextButton(onPressed: _signOut, child: const Text('Log out')),
+]),
+              ExpansionTile(
+                  leading: const Icon(Icons.help_outline, color: purple),
+                  title: const Text('Help & Support'),
+                  childrenPadding: const EdgeInsets.all(8),
+                  children: [const Text('For a delivery problem, call the business from the delivery screen.')]),
+              OutlinedButton.icon(
+                  onPressed: _signOut,
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Log Out')),
             ]),
     );
   }

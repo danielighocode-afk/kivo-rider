@@ -56,7 +56,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Widget _field(TextEditingController c, String label,
+  Widget _field(TextEditingController c, String label, IconData icon,
           {bool hide = false, TextInputType? type}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -64,25 +64,59 @@ class _AuthScreenState extends State<AuthScreen> {
             controller: c,
             obscureText: hide,
             keyboardType: type,
-            decoration: InputDecoration(labelText: label)),
+            decoration: InputDecoration(
+                labelText: label, prefixIcon: Icon(icon, color: purple))),
       );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.signUp ? 'Sign up' : 'Sign in')),
-        body: ListView(padding: const EdgeInsets.all(24), children: [
-          if (widget.signUp) _field(name, 'Full name'),
-          if (widget.signUp)
-            _field(phone, 'Phone number', type: TextInputType.phone),
-          _field(email, 'Email', type: TextInputType.emailAddress),
-          _field(password, 'Password', hide: true),
-          FilledButton(
-              onPressed: busy ? null : _submit,
-              child: Text(busy
-                  ? 'Please wait...'
-                  : widget.signUp
-                      ? 'Create account'
-                      : 'Sign in')),
+        body: ListView(padding: EdgeInsets.zero, children: [
+          Stack(children: [
+            ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(36)),
+              child: Image.asset('assets/images/welcome.jpg',
+                  height: 280,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0, -0.4)),
+            ),
+            const SafeArea(child: BackButton(color: navy)),
+          ]),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(children: [
+              Text(widget.signUp ? 'Create your account' : 'Welcome back',
+                  style: const TextStyle(
+                      color: navy, fontSize: 26, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 20),
+              if (widget.signUp)
+                _field(name, 'Full name', Icons.person_outline),
+              if (widget.signUp)
+                _field(phone, 'Phone number', Icons.phone_outlined,
+                    type: TextInputType.phone),
+              _field(email, 'Email', Icons.mail_outline,
+                  type: TextInputType.emailAddress),
+              _field(password, 'Password', Icons.lock_outline, hide: true),
+              const SizedBox(height: 8),
+              FilledButton(
+                  onPressed: busy ? null : _submit,
+                  child: Text(busy
+                      ? 'Please wait...'
+                      : widget.signUp
+                          ? 'Create account  →'
+                          : 'Sign In  →')),
+              TextButton(
+                  onPressed: () => Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AuthScreen(signUp: !widget.signUp))),
+                  child: Text(widget.signUp
+                      ? 'I already have an account'
+                      : 'Create a new account')),
+            ]),
+          ),
         ]),
       );
 }

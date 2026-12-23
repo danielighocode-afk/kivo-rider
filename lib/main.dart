@@ -27,9 +27,14 @@ Future<void> main() async {
           backgroundColor: background, foregroundColor: navy, centerTitle: true),
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54))),
+              minimumSize: const Size.fromHeight(54),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)))),
       inputDecorationTheme: const InputDecorationTheme(
-          filled: true, fillColor: Colors.white, border: OutlineInputBorder()),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)))),
     ),
     home: const Splash(),
   ));
