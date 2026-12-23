@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart';
-import 'profile.dart';
+import 'home.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.signUp});
@@ -44,7 +44,7 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute<void>(builder: (_) => const Profile()),
+            MaterialPageRoute<void>(builder: (_) => const Shell()),
             (_) => false);
       }
     } on AuthException catch (e) {
