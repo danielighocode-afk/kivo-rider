@@ -14,9 +14,9 @@ Stream<double> compass() {
       old == null
           ? [x, y, z]
           : [
-              old[0] + 0.15 * (x - old[0]),
-              old[1] + 0.15 * (y - old[1]),
-              old[2] + 0.15 * (z - old[2]),
+              old[0] + 0.12 * (x - old[0]),
+              old[1] + 0.12 * (y - old[1]),
+              old[2] + 0.12 * (z - old[2]),
             ];
 
   void emit() {
@@ -34,10 +34,10 @@ Stream<double> compass() {
 
   out = StreamController<double>(
     onListen: () {
-      a = accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval)
+      a = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
           .listen((v) => gravity = smooth(gravity, v.x, v.y, v.z),
               onError: (_) {});
-      m = magnetometerEventStream(samplingPeriod: SensorInterval.uiInterval)
+      m = magnetometerEventStream(samplingPeriod: SensorInterval.gameInterval)
           .listen((v) {
         magnet = smooth(magnet, v.x, v.y, v.z);
         emit();

@@ -56,7 +56,7 @@ class _TripState extends State<Trip> {
   int request = 0;
   StreamSubscription<Position>? gps;
 
-  static const sheetSize = 0.45;
+  static const sheetSize = 0.3;
 
   bool get toCustomer =>
       const ['picked_up', 'at_customer'].contains(job?['rider_stage']);
@@ -76,9 +76,15 @@ class _TripState extends State<Trip> {
 
   void face(double degrees) {
     final old = heading.value;
-    if (old != null && ((degrees - old + 540) % 360 - 180).abs() < 3) return;
-    heading.value = degrees;
-    if (follow && ready) map.rotate(-degrees);
+    var next = degrees;
+    if (old != null) {
+      // Turn the short way round, so 359 to 1 is a small step, not a spin.
+      final turn = (degrees - old + 540) % 360 - 180;
+      if (turn.abs() < 1) return;
+      next = old + turn;
+    }
+    heading.value = next;
+    if (follow && ready) map.rotate(-next);
   }
 
   @override
@@ -228,7 +234,7 @@ class _TripState extends State<Trip> {
       coordinates: ahead,
       maxZoom: 17,
       padding: EdgeInsets.fromLTRB(
-          50, 170, 70, MediaQuery.sizeOf(context).height * sheetSize + 30));
+          50, 190, 70, MediaQuery.sizeOf(context).height * sheetSize + 30));
 
   void showRoute() {
     follow = false;
@@ -333,6 +339,16 @@ class _TripState extends State<Trip> {
                 onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone))),
       );
 
+  IconData turnIcon(String? text) {
+    final t = (text ?? '').toLowerCase();
+    if (t.contains('u-turn')) return Icons.u_turn_left;
+    if (t.contains('roundabout')) return Icons.roundabout_right;
+    if (t.contains('arrive') || t.contains('destination')) return Icons.place;
+    if (t.contains('left')) return Icons.turn_left;
+    if (t.contains('right')) return Icons.turn_right;
+    return t.isEmpty ? Icons.navigation : Icons.straight;
+  }
+
   Widget mapView() {
     if (delivery.isEmpty) {
       return const Center(
@@ -377,7 +393,14 @@ class _TripState extends State<Trip> {
                 height: 120,
                 child: ValueListenableBuilder<double?>(
                   valueListenable: heading,
-                  builder: (_, h, __) => CustomPaint(painter: MeDot(h)),
+                  builder: (_, h, __) => h == null
+                      ? CustomPaint(painter: MeDot(null))
+                      : TweenAnimationBuilder<double>(
+                          tween: Tween(end: h),
+                          duration: const Duration(milliseconds: 120),
+                          builder: (_, angle, __) =>
+                              CustomPaint(painter: MeDot(angle)),
+                        ),
                 )),
         ]),
       ],
@@ -412,38 +435,53 @@ class _TripState extends State<Trip> {
     return Scaffold(
       body: Stack(children: [
         Positioned.fill(child: mapView()),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(children: [
-              round(Icons.arrow_back, 'Back', () => Navigator.pop(context)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(children: [
-                      Text(title,
-                          style: const TextStyle(
-                              color: navy,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800)),
-                      Text(info,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: navy)),
-                      if (turn != null) ...[
-                        const Divider(),
-                        Text('In ${turn.$1}: ${turn.$2}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                color: purple, fontWeight: FontWeight.w800)),
-                      ],
-                    ]),
-                  ),
-                ),
-              ),
-            ]),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Material(
+                      color: navy,
+                      elevation: 4,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(children: [
+                          Icon(turnIcon(turn?.$2),
+                              color: Colors.white, size: 38),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(turn?.$1 ?? title,
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800)),
+                                  if (turn != null)
+                                    Text(turn.$2,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 15)),
+                                ]),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    round(Icons.arrow_back, 'Back', () => Navigator.pop(context)),
+                  ]),
+            ),
           ),
         ),
         Positioned(
@@ -466,7 +504,7 @@ class _TripState extends State<Trip> {
           minChildSize: 0.18,
           maxChildSize: 0.85,
           snap: true,
-          snapSizes: const [sheetSize],
+          snapSizes: const [sheetSize, 0.55],
           builder: (context, scroll) => Container(
             decoration: const BoxDecoration(
               color: Colors.white,
@@ -485,16 +523,11 @@ class _TripState extends State<Trip> {
                             color: Colors.black12,
                             borderRadius: BorderRadius.circular(3))),
                   ),
-              person(Icons.storefront, '${j['business_name']}',
-                  '${j['pickup_address']}', j['business_phone'] as String?),
-              person(
-                  Icons.person,
-                  '${j['recipient_name'] ?? 'Customer (shown after accepting)'}',
-                  '${j['dropoff_address']}',
-                  j['recipient_phone'] as String?),
-              Text('Earnings  ₦${j['fee']}',
+              const SizedBox(height: 10),
+              Text('$title\n$info',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800)),
+                      color: navy, fontSize: 16, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               if (button.isNotEmpty)
                 FilledButton(
@@ -514,6 +547,16 @@ class _TripState extends State<Trip> {
                         },
                   child: Text('$button  →'),
                 ),
+              person(Icons.storefront, '${j['business_name']}',
+                  '${j['pickup_address']}', j['business_phone'] as String?),
+              person(
+                  Icons.person,
+                  '${j['recipient_name'] ?? 'Customer (shown after accepting)'}',
+                  '${j['dropoff_address']}',
+                  j['recipient_phone'] as String?),
+              Text('Earnings  ₦${j['fee']}',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800)),
               if (target != null && stage != null && open)
                 TextButton(
                     onPressed: () => launchUrl(
