@@ -7,7 +7,9 @@ import 'motion.dart';
 const purple = Color(0xFF5B21E6);
 const navy = Color(0xFF12102A);
 const background = Color(0xFFF7F3FE);
-const orange = Color(0xFFF59E0B);
+const orange = Color(0xFFF26A4B);
+const amber = Color(0xFFF59E0B);
+const blue = Color(0xFF2F80ED);
 
 SupabaseClient get db => Supabase.instance.client;
 

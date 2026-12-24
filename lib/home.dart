@@ -7,6 +7,7 @@ import 'location.dart';
 import 'main.dart';
 import 'motion.dart';
 import 'profile.dart';
+import 'skeleton.dart';
 import 'earnings.dart';
 import 'trip.dart';
 
@@ -298,9 +299,13 @@ class _ShellState extends State<Shell> {
       const SizedBox(height: 12),
       Row(children: [
         StatTile(
-            icon: Icons.inventory_2_rounded, value: '$count', label: 'Completed\nDeliveries'),
+            icon: Icons.inventory_2_rounded,
+            color: orange,
+            value: '$count',
+            label: 'Completed\nDeliveries'),
         const SizedBox(width: 10),
-        StatTile(icon: Icons.schedule_rounded, value: onlineTime, label: 'Online'),
+        StatTile(
+            icon: Icons.schedule_rounded, color: blue, value: onlineTime, label: 'Online'),
         const SizedBox(width: 10),
         const StatTile(
             icon: Icons.star_rounded, color: Color(0xFFF59E0B), value: 'Not Rated', label: 'Yet'),
@@ -336,7 +341,17 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: SkeletonPage());
+    }
+    if (me == null && error != null) {
+      return Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Could not load. Check your internet.'),
+            TextButton(onPressed: load, child: const Text('Try again')),
+          ]),
+        ),
+      );
     }
     if (me == null) return const Profile();
     return Scaffold(
@@ -359,7 +374,7 @@ class _ShellState extends State<Shell> {
             const Text('Deliveries',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
-            if (jobs.isEmpty) const Text('No deliveries yet.'),
+            if (jobs.isEmpty) const NoDeliveries(),
             ...jobs.map(job),
           ]),
         2 => Earnings(jobs: jobs),
@@ -374,7 +389,7 @@ class _ShellState extends State<Shell> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
-          backgroundColor: purple,
+          backgroundColor: orange,
           foregroundColor: Colors.white,
           shape: const CircleBorder(),
           onPressed: () => setState(() => tab = 1),

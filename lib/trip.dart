@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'location.dart';
 import 'main.dart';
+import 'skeleton.dart';
 
 const token =
     'pk.eyJ1IjoiZGFuaWVsaWdob2NvZGUiLCJhIjoiY214em9nNHB4MGQ4bzJ5bWlnNWVjYmMwMiJ9.VbV_6J_Lo-5rTHy3d3591w';
@@ -144,7 +145,7 @@ class _TripState extends State<Trip> {
     if (j == null) {
       return Scaffold(
           appBar: AppBar(),
-          body: const Center(child: CircularProgressIndicator()));
+          body: const SkeletonPage(cards: 3));
     }
     final stage = j['rider_stage'] as String?;
     final (title, button, next) = switch (stage) {

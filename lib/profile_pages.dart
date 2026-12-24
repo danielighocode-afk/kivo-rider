@@ -4,6 +4,7 @@ import 'dashboard.dart';
 import 'main.dart';
 import 'motion.dart';
 import 'profile.dart';
+import 'skeleton.dart';
 
 /// Runs a database change and reports the result.
 Future<bool> save(BuildContext context, Future<void> Function() action, String done) async {
@@ -63,6 +64,7 @@ class _VehiclePageState extends State<VehiclePage> {
 
   @override
   Widget build(BuildContext context) => _page('Vehicle Information', [
+        if (!loaded) const Skeleton(height: 6),
         TextField(
             controller: vehicle,
             decoration: const InputDecoration(labelText: 'Vehicle (e.g. motorcycle)')),
@@ -151,6 +153,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
 
   @override
   Widget build(BuildContext context) => _page('Documents', [
+        if (!loaded) const Skeleton(height: 6),
         Text(
             switch (status) {
               'verified' => 'You are a verified rider.',

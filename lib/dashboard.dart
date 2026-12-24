@@ -160,8 +160,8 @@ class EarningsCard extends StatelessWidget {
                   onPressed: onDetails,
                   style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 40),
-                      backgroundColor: const Color(0xFFEDE7FF),
-                      foregroundColor: navy,
+                      backgroundColor: orange,
+                      foregroundColor: Colors.white,
                       shape: const StadiumBorder()),
                   child: const Text('View Details  ›'),
                 ),
@@ -264,7 +264,7 @@ class WaitingForRequests extends StatelessWidget {
               right: 80,
               child: Floating(
                   distance: 10,
-                  child: const Icon(Icons.location_on, color: purple, size: 46)),
+                  child: const Icon(Icons.location_on, color: orange, size: 46)),
             ),
             Floating(child: Image.asset('assets/images/bike.png', height: 160)),
           ]),
@@ -328,7 +328,7 @@ class ActivityCard extends StatelessWidget {
         decoration: BoxDecoration(color: lavender, borderRadius: BorderRadius.circular(20)),
         child: Column(children: [
           Row(children: [
-            const Icon(Icons.bar_chart_rounded, color: purple),
+            const Icon(Icons.bar_chart_rounded, color: orange),
             const SizedBox(width: 8),
             const Expanded(
                 child: Text('Your Activity',
@@ -361,4 +361,20 @@ class ActivityRow extends StatelessWidget {
           const SizedBox(width: 6),
         ]),
       );
+}
+
+/// Shown on the Deliveries tab before the first delivery.
+class NoDeliveries extends StatelessWidget {
+  const NoDeliveries({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        const SizedBox(height: 24),
+        Floating(child: Image.asset('assets/images/no_deliveries.png', height: 260)),
+        const SizedBox(height: 16),
+        const Text('No deliveries yet',
+            style: TextStyle(color: navy, fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        const Text('Your deliveries will appear here.', style: TextStyle(color: muted)),
+      ]);
 }

@@ -1,10 +1,13 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'crop.dart';
 import 'dashboard.dart';
 import 'main.dart';
 import 'motion.dart';
 import 'profile_pages.dart';
+import 'skeleton.dart';
 
 String get uid => db.auth.currentUser!.id;
 
@@ -14,9 +17,19 @@ Future<bool> pickAndUpload(BuildContext context, String file) async {
     final picked = await ImagePicker()
         .pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
     if (picked == null) return false;
-    final bytes = await picked.readAsBytes();
+    var bytes = await picked.readAsBytes();
+    var type = picked.mimeType ?? 'image/jpeg';
+    // The profile photo is cropped first; documents are sent whole.
+    if (file == 'photo') {
+      if (!context.mounted) return false;
+      final cropped = await Navigator.push<Uint8List>(
+          context, MaterialPageRoute(builder: (_) => CropPage(bytes: bytes)));
+      if (cropped == null) return false;
+      bytes = cropped;
+      type = 'image/png';
+    }
     await db.storage.from('rider-files').uploadBinary('$uid/$file', bytes,
-        fileOptions: FileOptions(upsert: true, contentType: picked.mimeType ?? 'image/jpeg'));
+        fileOptions: FileOptions(upsert: true, contentType: type));
     if (file == 'photo') {
       await db.from('rider_profiles').update({'avatar_path': '$uid/$file'}).eq('id', uid);
     }
@@ -38,7 +51,18 @@ class Profile extends StatefulWidget {
   State<Profile> createState() => _ProfileState();
 }
 
+/// The last loaded profile, so the screen appears at once when reopened.
+class _Saved {
+  _Saved(this.id, this.row, this.files, this.photo);
+
+  final String id;
+  final Map<String, dynamic> row;
+  final Set<String> files;
+  final String? photo;
+}
+
 class _ProfileState extends State<Profile> {
+  static _Saved? saved;
   Map<String, dynamic>? me;
   Set<String> files = {};
   String? photo;
@@ -47,31 +71,59 @@ class _ProfileState extends State<Profile> {
   @override
   void initState() {
     super.initState();
+    final last = saved;
+    if (last != null && last.id == db.auth.currentUser?.id) {
+      me = last.row;
+      files = last.files;
+      photo = last.photo;
+    }
     _load();
   }
 
-  Future<void> _load() async {
+  /// Refreshes quietly. [newPhoto] fetches a fresh link to the picture.
+  Future<void> _load({bool newPhoto = false}) async {
+    if (error != null) setState(() => error = null);
     try {
-      final row = await db.from('rider_profiles').select().eq('id', uid).maybeSingle();
+      final id = uid;
+      final row = await db
+          .from('rider_profiles')
+          .select()
+          .eq('id', id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 15));
       if (!mounted) return;
       if (row == null) {
         setState(() => error = 'This is not a rider account.');
         return;
       }
-      final list = await db.storage.from('rider-files').list(path: uid);
+      // Show the details straight away; files and picture follow.
+      setState(() => me = row);
+      final list = await db.storage
+          .from('rider-files')
+          .list(path: id)
+          .timeout(const Duration(seconds: 15));
       final path = row['avatar_path'] as String?;
-      final url = path == null
-          ? null
-          : await db.storage.from('rider-files').createSignedUrl(path, 60 * 60 * 24 * 7);
+      var url = newPhoto ? null : photo;
+      if (path != null) {
+        url ??= await db.storage
+            .from('rider-files')
+            .createSignedUrl(path, 60 * 60 * 24 * 7)
+            .timeout(const Duration(seconds: 15));
+      }
+      final names = list.map((f) => f.name).toSet();
+      saved = _Saved(id, row, names, url);
       if (!mounted) return;
       setState(() {
-        me = row;
-        error = null;
-        files = list.map((f) => f.name).toSet();
+        files = names;
         photo = url;
       });
     } catch (_) {
-      if (mounted) setState(() => error = 'Could not load your profile.');
+      if (!mounted) return;
+      if (me == null) {
+        setState(() => error = 'Could not load your profile. Check your internet.');
+      } else {
+        toast(context, 'Could not refresh your profile.');
+      }
     }
   }
 
@@ -90,7 +142,7 @@ class _ProfileState extends State<Profile> {
   Future<void> _changePhoto() async {
     if (await pickAndUpload(context, 'photo')) {
       widget.onPhoto?.call();
-      await _load();
+      await _load(newPhoto: true);
     }
   }
 
@@ -245,7 +297,9 @@ class _ProfileState extends State<Profile> {
     );
   }
 
-  Widget _group(String title, List<(IconData, String, String, VoidCallback)> rows) => Column(
+  Widget _group(
+          String title, List<(IconData, String, String, VoidCallback, Color)> rows) =>
+      Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
@@ -262,7 +316,9 @@ class _ProfileState extends State<Profile> {
                 for (var i = 0; i < rows.length; i++) ...[
                   if (i > 0) const Divider(height: 1, color: lavender),
                   ListTile(
-                    leading: Icon(rows[i].$1, color: purple, size: 30),
+                    leading: CircleAvatar(
+                        backgroundColor: rows[i].$5.withValues(alpha: 0.13),
+                        child: Icon(rows[i].$1, color: rows[i].$5)),
                     title: Text(rows[i].$2,
                         style: const TextStyle(color: navy, fontWeight: FontWeight.w700)),
                     subtitle: Text(rows[i].$3,
@@ -298,14 +354,16 @@ class _ProfileState extends State<Profile> {
         ],
       ),
       body: row == null
-          ? Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-              error == null ? const CircularProgressIndicator() : Text(error!),
-              TextButton(onPressed: _load, child: const Text('Try again')),
-              TextButton(onPressed: _signOut, child: const Text('Log out')),
-            ]))
+          ? error == null
+              ? const SkeletonPage()
+              : Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(error!, textAlign: TextAlign.center),
+                  TextButton(onPressed: () => _load(), child: const Text('Try again')),
+                  TextButton(onPressed: _signOut, child: const Text('Log out')),
+                ]))
           : RefreshIndicator(
-              onRefresh: _load,
+              onRefresh: () => _load(),
               child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), children: [
                 Appear(child: _header(row, status)),
                 if (status == 'rejected') ...[
@@ -321,27 +379,28 @@ class _ProfileState extends State<Profile> {
                   order: 2,
                   child: _group('DELIVERY ACCOUNT', [
                     (Icons.inventory_2_rounded, 'My Deliveries', 'View your delivery history',
-                        () => widget.onTab?.call(1)),
+                        () => widget.onTab?.call(1),
+                        purple),
                     (Icons.account_balance_wallet_rounded, 'Earnings History',
-                        'Check your earnings', () => widget.onTab?.call(2)),
+                        'Check your earnings', () => widget.onTab?.call(2), orange),
                   ]),
                 ),
                 Appear(
                   order: 3,
                   child: _group('RIDER INFORMATION', [
                     (Icons.two_wheeler_rounded, 'Vehicle Information', 'Add your vehicle details',
-                        () => _open(const VehiclePage())),
+                        () => _open(const VehiclePage()), blue),
                     (Icons.description_rounded, 'Documents', 'Upload required documents',
-                        () => _open(const DocumentsPage())),
+                        () => _open(const DocumentsPage()), orange),
                   ]),
                 ),
                 Appear(
                   order: 4,
                   child: _group('PREFERENCES & SUPPORT', [
                     (Icons.settings_rounded, 'Settings', 'Join a business with an invite code',
-                        () => _open(const SettingsPage())),
+                        () => _open(const SettingsPage()), purple),
                     (Icons.headset_mic_rounded, 'Help & Support', 'Get help when you need it',
-                        () => _open(const HelpPage())),
+                        () => _open(const HelpPage()), green),
                   ]),
                 ),
                 const SizedBox(height: 16),
