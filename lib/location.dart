@@ -5,7 +5,7 @@ import 'package:geolocator/geolocator.dart';
 /// while the rider is in another app, such as Google Maps.
 final riderLocationSettings = AndroidSettings(
   accuracy: LocationAccuracy.high,
-  intervalDuration: const Duration(seconds: 5),
+  intervalDuration: const Duration(seconds: 3),
   foregroundNotificationConfig: const ForegroundNotificationConfig(
     notificationTitle: 'KIVO Rider is sharing your location',
     notificationText: 'Businesses can see you while you are online or delivering.',

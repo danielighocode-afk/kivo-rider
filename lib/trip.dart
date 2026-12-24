@@ -7,8 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'compass.dart';
 import 'location.dart';
 import 'main.dart';
+import 'nav.dart';
 import 'skeleton.dart';
 
 const token =
@@ -37,24 +39,54 @@ class Trip extends StatefulWidget {
 }
 
 class _TripState extends State<Trip> {
+  final map = MapController();
   Map<String, dynamic>? job;
-  List<LatLng> route = [];
-  LatLng? target;
+  LatLng? from, to; // pickup and drop-off
+  List<LatLng> delivery = []; // pickup to customer
+  Road? road; // rider to the next stop
+  Progress? along;
+  String tripInfo = 'Finding route...';
   LatLng? me;
-  String info = 'Finding route...';
-  bool busy = false;
+  DateTime? routedAt;
+  final heading = ValueNotifier<double?>(null);
+  StreamSubscription<double>? sensor;
+  double speed = 0;
+  bool follow = false;
+  bool busy = false, ready = false, fittedRider = false;
+  int request = 0;
   StreamSubscription<Position>? gps;
+
+  static const sheetSize = 0.45;
+
+  bool get toCustomer =>
+      const ['picked_up', 'at_customer'].contains(job?['rider_stage']);
+  bool get open => !const ['completed', 'failed'].contains(job?['rider_stage']);
+  LatLng? get target => toCustomer ? to : from;
 
   @override
   void initState() {
     super.initState();
     load();
     track();
+    sensor = compass().listen((h) {
+      // On a moving bike the GPS direction is steadier than the compass.
+      if (speed < 3) face(h);
+    });
+  }
+
+  void face(double degrees) {
+    final old = heading.value;
+    if (old != null && ((degrees - old + 540) % 360 - 180).abs() < 3) return;
+    heading.value = degrees;
+    if (follow && ready) map.rotate(-degrees);
   }
 
   @override
   void dispose() {
     gps?.cancel();
+    sensor?.cancel();
+    heading.dispose();
+    map.dispose();
     super.dispose();
   }
 
@@ -63,7 +95,15 @@ class _TripState extends State<Trip> {
       if (!await allowLocation() || !mounted) return;
       gps = Geolocator.getPositionStream(locationSettings: riderLocationSettings)
           .listen((x) {
-        if (mounted) setState(() => me = LatLng(x.latitude, x.longitude));
+        if (!mounted) return;
+        speed = x.speed;
+        if (x.speed >= 3) face(x.heading);
+        setState(() {
+          me = LatLng(x.latitude, x.longitude);
+          if (road != null) along = progressOn(road!.points, me!);
+        });
+        if (follow) centre();
+        routeRider();
       }, onError: (_) {});
     } catch (_) {}
   }
@@ -71,6 +111,30 @@ class _TripState extends State<Trip> {
   LatLng? saved(String which) {
     final lat = job!['${which}_lat'] as num?, lng = job!['${which}_lng'] as num?;
     return lat == null || lng == null ? null : LatLng(lat.toDouble(), lng.toDouble());
+  }
+
+  /// Road route between two points, with its turns.
+  Future<Road> drive(LatLng a, LatLng b) async {
+    final d = await mapbox(
+        '/directions/v5/mapbox/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}',
+        {'geometries': 'geojson', 'overview': 'full', 'steps': 'true'});
+    final r = d['routes'][0];
+    final line = (r['geometry']['coordinates'] as List).map(point).toList();
+    final turns = <({int at, String text})>[];
+    var at = 0;
+    for (final step in r['legs'][0]['steps'] as List) {
+      final spot = point(step['maneuver']['location']);
+      var best = at;
+      for (var i = at; i < line.length; i++) {
+        if (metresBetween(line[i], spot) < metresBetween(line[best], spot)) {
+          best = i;
+        }
+      }
+      at = best;
+      turns.add((at: at, text: step['maneuver']['instruction'] as String));
+    }
+    return Road(line, (r['distance'] as num).toDouble(),
+        (r['duration'] as num).toDouble(), turns);
   }
 
   Future<void> load() async {
@@ -86,22 +150,113 @@ class _TripState extends State<Trip> {
       // Use the pins the business set; search the address only if there are none.
       final a = saved('pickup') ?? await locate(job!['pickup_address'] as String);
       final b = saved('dropoff') ?? await locate(job!['dropoff_address'] as String);
-      final toCustomer =
-          ['picked_up', 'at_customer'].contains(job!['rider_stage']);
-      final d = await mapbox(
-          '/directions/v5/mapbox/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}',
-          {'geometries': 'geojson', 'overview': 'full'});
-      final r = d['routes'][0];
+      final whole = await drive(a, b);
       if (!mounted) return;
       setState(() {
-        target = toCustomer ? b : a;
-        route = (r['geometry']['coordinates'] as List).map(point).toList();
-        info =
-            '${((r['distance'] as num) / 1000).toStringAsFixed(1)} km • ~${((r['duration'] as num) / 60).round()} min (pickup to customer)';
+        from = a;
+        to = b;
+        delivery = whole.points;
+        tripInfo =
+            '${distanceText(whole.metres)} • ${timeText(whole.seconds)}';
+        // The next stop may have changed, so draw the rider's route again.
+        road = null;
+        along = null;
+        routedAt = null;
+        fittedRider = false;
       });
+      await routeRider();
     } catch (_) {
-      if (mounted) setState(() => info = 'Map route not available');
+      if (mounted) setState(() => tripInfo = 'Map route not available');
     }
+  }
+
+  /// Draws the route from the rider, and again only if they leave it.
+  Future<void> routeRider() async {
+    final here = me, end = target;
+    if (here == null || end == null || !open) return;
+    if (road != null && along != null && along!.off < 60) return;
+    final now = DateTime.now();
+    if (routedAt != null && now.difference(routedAt!).inSeconds < 12) return;
+    routedAt = now;
+    final mine = ++request;
+    try {
+      final found = await drive(here, end);
+      if (!mounted || mine != request || end != target) return;
+      setState(() {
+        road = found;
+        along = progressOn(found.points, me!);
+      });
+      if (!fittedRider) {
+        fittedRider = true;
+        if (!follow) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => showRoute());
+        }
+      }
+    } catch (_) {
+      // The next position tries again.
+    }
+  }
+
+  /// The part of the rider's route that is still to be ridden.
+  List<LatLng> get leg => road == null || along == null
+      ? []
+      : [along!.snapped, ...road!.points.sublist(along!.segment + 1)];
+
+  /// The next turn and how far away it is.
+  (String, String)? get nextTurn {
+    final r = road, p = along;
+    if (r == null || p == null || !open) return null;
+    for (final turn in r.turns) {
+      if (turn.at > p.segment) {
+        final far = lengthOf([
+          p.snapped,
+          ...r.points.sublist(p.segment + 1, turn.at + 1),
+        ]);
+        return (distanceText(far), turn.text);
+      }
+    }
+    return null;
+  }
+
+  /// The stops still ahead: all three before pickup, then rider and customer.
+  List<LatLng> get ahead => [
+        ...leg,
+        if (leg.isEmpty || !toCustomer) ...delivery,
+      ];
+
+  CameraFit fit() => CameraFit.coordinates(
+      coordinates: ahead,
+      maxZoom: 17,
+      padding: EdgeInsets.fromLTRB(
+          50, 170, 70, MediaQuery.sizeOf(context).height * sheetSize + 30));
+
+  void showRoute() {
+    follow = false;
+    if (mounted && ready && ahead.length > 1) map.fitCamera(fit());
+  }
+
+  /// Keeps the rider in view, above the card.
+  void centre() {
+    if (me == null || !ready) return;
+    final zoom = map.camera.zoom < 16 ? 17.0 : map.camera.zoom;
+    map.move(me!, zoom,
+        offset: Offset(0, -MediaQuery.sizeOf(context).height * 0.12));
+  }
+
+  /// Follows the rider, with the way they face at the top of the screen.
+  void locateMe() {
+    if (me == null) {
+      toast(context, 'Waiting for your location. Check that it is turned on.');
+      return;
+    }
+    follow = true;
+    if (ready && heading.value != null) map.rotate(-heading.value!);
+    centre();
+  }
+
+  void north() {
+    follow = false;
+    if (ready) map.rotate(0);
   }
 
   Future<void> act(String function, Map<String, dynamic> params) async {
@@ -120,8 +275,47 @@ class _TripState extends State<Trip> {
   void step(String stage, [String? reason]) => act('advance_delivery',
       {'p_id': widget.id, 'p_stage': stage, 'p_reason': reason});
 
-  Marker pin(LatLng p, Widget child) =>
-      Marker(point: p, width: 52, height: 52, child: child);
+  Marker pin(LatLng p, String label, Color color) => Marker(
+        point: p,
+        width: 110,
+        height: 68,
+        alignment: Alignment.topCenter,
+        rotate: true,
+        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+                color: color, borderRadius: BorderRadius.circular(10)),
+            child: Text(label,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700)),
+          ),
+          Container(width: 2, height: 14, color: color),
+          Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: color, width: 5)),
+          ),
+        ]),
+      );
+
+  Widget round(IconData icon, String tip, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Material(
+          color: Colors.white,
+          shape: const CircleBorder(),
+          elevation: 3,
+          child: IconButton(
+              tooltip: tip,
+              icon: Icon(icon, color: navy),
+              onPressed: onTap),
+        ),
+      );
 
   Widget badge(IconData icon) => CircleAvatar(
       backgroundColor: purple, child: Icon(icon, color: Colors.white));
@@ -138,6 +332,57 @@ class _TripState extends State<Trip> {
                 icon: const Icon(Icons.call, color: purple),
                 onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone))),
       );
+
+  Widget mapView() {
+    if (delivery.isEmpty) {
+      return const Center(
+          child: Icon(Icons.map_outlined, size: 80, color: purple));
+    }
+    return FlutterMap(
+      mapController: map,
+      options: MapOptions(
+          initialCameraFit: fit(),
+          maxZoom: 19,
+          onMapReady: () => ready = true,
+          // Moving the map by hand stops following.
+          onPositionChanged: (camera, byHand) {
+            if (byHand) follow = false;
+          }),
+      children: [
+        TileLayer(
+            urlTemplate:
+                'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=$token',
+            userAgentPackageName: 'com.kivo.kivo_rider'),
+        PolylineLayer(polylines: [
+          if (leg.isEmpty || !toCustomer)
+            Polyline(
+                points: delivery,
+                strokeWidth: 6,
+                color: leg.isEmpty ? purple : purple.withValues(alpha: 0.4)),
+          if (leg.isNotEmpty)
+            Polyline(
+                points: leg,
+                strokeWidth: 6,
+                color: purple,
+                borderStrokeWidth: 2,
+                borderColor: Colors.white),
+        ]),
+        MarkerLayer(markers: [
+          if (!toCustomer) pin(from!, 'Pickup', navy),
+          pin(to!, 'Drop-off', purple),
+          if (me != null)
+            Marker(
+                point: me!,
+                width: 120,
+                height: 120,
+                child: ValueListenableBuilder<double?>(
+                  valueListenable: heading,
+                  builder: (_, h, __) => CustomPaint(painter: MeDot(h)),
+                )),
+        ]),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -157,46 +402,89 @@ class _TripState extends State<Trip> {
       _ => ('Delivery $stage', '', ''),
     };
     final open = stage != 'completed' && stage != 'failed';
+    final turn = nextTurn;
+    final info = road != null && along != null && open
+        ? '${distanceText(along!.left)} • ${timeText(road!.seconds * along!.left / (road!.metres < 1 ? 1 : road!.metres))} to ${toCustomer ? 'customer' : 'pickup'}'
+        : delivery.isEmpty
+            ? tripInfo
+            : '$tripInfo (pickup to customer)';
+    final height = MediaQuery.sizeOf(context).height;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Column(children: [
-        Padding(
-            padding: const EdgeInsets.all(6),
-            child: Text(info, style: const TextStyle(color: navy))),
-        Expanded(
-          child: route.isEmpty
-              ? const Center(
-                  child: Icon(Icons.map_outlined, size: 80, color: purple))
-              : FlutterMap(
-                  options: MapOptions(
-                      initialCameraFit: CameraFit.coordinates(
-                          coordinates: route,
-                          padding: const EdgeInsets.all(50))),
-                  children: [
-                    TileLayer(
-                        urlTemplate:
-                            'https://api.mapbox.com/styles/v1/mapbox/light-v11/tiles/256/{z}/{x}/{y}@2x?access_token=$token',
-                        userAgentPackageName: 'com.kivo.kivo_rider'),
-                    PolylineLayer(polylines: [
-                      Polyline(points: route, strokeWidth: 5, color: purple)
+      body: Stack(children: [
+        Positioned.fill(child: mapView()),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              round(Icons.arrow_back, 'Back', () => Navigator.pop(context)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Card(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(children: [
+                      Text(title,
+                          style: const TextStyle(
+                              color: navy,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800)),
+                      Text(info,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: navy)),
+                      if (turn != null) ...[
+                        const Divider(),
+                        Text('In ${turn.$1}: ${turn.$2}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: purple, fontWeight: FontWeight.w800)),
+                      ],
                     ]),
-                    MarkerLayer(markers: [
-                      pin(route.first, badge(Icons.storefront)),
-                      pin(route.last, badge(Icons.home)),
-                      if (me != null)
-                        pin(me!, Image.asset('assets/images/scooter.png')),
-                    ]),
-                    const SimpleAttributionWidget(
-                        source: Text('Mapbox, OpenStreetMap')),
-                  ],
+                  ),
                 ),
+              ),
+            ]),
+          ),
         ),
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
-          child: SafeArea(
-            top: false,
-            child: Column(children: [
+        Positioned(
+          right: 14,
+          bottom: height * sheetSize + 28,
+          child: Column(children: [
+            round(Icons.explore_outlined, 'Point north', north),
+            round(Icons.route_rounded, 'Show whole route', showRoute),
+            round(Icons.my_location_rounded, 'Follow me', locateMe),
+          ]),
+        ),
+        Positioned(
+          left: 10,
+          bottom: height * sheetSize + 6,
+          child: const Text('© Mapbox © OpenStreetMap',
+              style: TextStyle(fontSize: 10, color: navy)),
+        ),
+        DraggableScrollableSheet(
+          initialChildSize: sheetSize,
+          minChildSize: 0.18,
+          maxChildSize: 0.85,
+          snap: true,
+          snapSizes: const [sheetSize],
+          builder: (context, scroll) => Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 20)],
+            ),
+            child: ListView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
+                children: [
+                  Center(
+                    child: Container(
+                        width: 42,
+                        height: 5,
+                        decoration: BoxDecoration(
+                            color: Colors.black12,
+                            borderRadius: BorderRadius.circular(3))),
+                  ),
               person(Icons.storefront, '${j['business_name']}',
                   '${j['pickup_address']}', j['business_phone'] as String?),
               person(
@@ -254,12 +542,40 @@ class _TripState extends State<Trip> {
                       if (reason != null) step('failed', reason);
                     },
                     child: const Text('Delivery failed')),
-            ]),
+                ]),
           ),
         ),
       ]),
     );
   }
+}
+
+/// The blue "you are here" dot, with a beam showing which way you face.
+class MeDot extends CustomPainter {
+  MeDot(this.heading);
+  final double? heading;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    if (heading != null) {
+      final area = Rect.fromCircle(center: c, radius: size.width / 2);
+      canvas.drawArc(
+          area,
+          (heading! - 90 - 30) * 3.14159265 / 180,
+          60 * 3.14159265 / 180,
+          true,
+          Paint()
+            ..shader = RadialGradient(
+                    colors: [blue.withValues(alpha: 0.6), blue.withValues(alpha: 0)])
+                .createShader(area));
+    }
+    canvas.drawCircle(c, 13, Paint()..color = Colors.white);
+    canvas.drawCircle(c, 9, Paint()..color = blue);
+  }
+
+  @override
+  bool shouldRepaint(MeDot old) => old.heading != heading;
 }
 
 class Otp extends StatefulWidget {
