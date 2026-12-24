@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
+import 'motion.dart';
 
 class Earnings extends StatefulWidget {
   const Earnings({super.key, required this.jobs});
@@ -77,7 +78,9 @@ class _EarningsState extends State<Earnings> {
               Expanded(
                 child:
                     Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  Container(
+                  AnimatedContainer(
+                      duration: const Duration(milliseconds: 500),
+                      curve: Curves.easeOutCubic,
                       height: 4 + 116 * values[i] / top,
                       margin: const EdgeInsets.symmetric(horizontal: 4),
                       decoration: BoxDecoration(
@@ -93,11 +96,13 @@ class _EarningsState extends State<Earnings> {
             style: TextStyle(fontWeight: FontWeight.w800)),
         if (list.isEmpty) const Text('No earnings yet.'),
         for (final j in list)
-          ListTile(
-            leading: const Icon(Icons.check_circle, color: Colors.green),
-            title: Text('Delivery #${j['code']}'),
-            subtitle: Text('${at(j).day}/${at(j).month}/${at(j).year}'),
-            trailing: Text('+ ₦${j['fee']}'),
+          Appear(
+            child: ListTile(
+              leading: const Icon(Icons.check_circle, color: Colors.green),
+              title: Text('Delivery #${j['code']}'),
+              subtitle: Text('${at(j).day}/${at(j).month}/${at(j).year}'),
+              trailing: Text('+ ₦${j['fee']}'),
+            ),
           ),
       ]),
     );

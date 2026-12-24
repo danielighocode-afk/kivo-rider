@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dashboard.dart';
 import 'location.dart';
 import 'main.dart';
+import 'motion.dart';
 import 'profile.dart';
 import 'earnings.dart';
 import 'trip.dart';
@@ -21,6 +23,8 @@ class _ShellState extends State<Shell> {
   Row_? me;
   List<Row_> jobs = [];
   Duration online = Duration.zero;
+  List<Activity> activity = [];
+  bool hideMoney = false;
   String? photo;
   bool loading = true;
   bool busy = false;
@@ -108,25 +112,39 @@ class _ShellState extends State<Shell> {
           .maybeSingle();
       var list = <Row_>[];
       var total = Duration.zero;
+      final events = <Activity>[];
       if (profile != null) {
         final path = profile['avatar_path'] as String?;
         if (path != null && photo == null) {
-          photo = await db.storage.from('rider-files').createSignedUrl(path, 3600);
+          photo = await db.storage.from('rider-files').createSignedUrl(path, 60 * 60 * 24 * 7);
         }
         list = List<Row_>.from(await db.rpc('rider_deliveries') as List);
         final sessions = await db.from('rider_sessions').select().or(
             'ended_at.is.null,ended_at.gte.${midnight.toUtc().toIso8601String()}');
         for (final s in sessions) {
+          final began = time(s['started_at'])!, ended = time(s['ended_at']);
+          if (!began.isBefore(midnight)) events.add(Activity(began, 'You went online'));
+          if (ended != null && !ended.isBefore(midnight)) {
+            events.add(Activity(ended, 'You went offline'));
+          }
           var start = time(s['started_at'])!;
           if (start.isBefore(midnight)) start = midnight;
           total += (time(s['ended_at']) ?? DateTime.now()).difference(start);
         }
+        for (final j in list) {
+          final at = time(j['delivered_at']);
+          if (j['rider_stage'] == 'completed' && at != null && !at.isBefore(midnight)) {
+            events.add(Activity(at, 'Delivered ${j['code']}'));
+          }
+        }
+        events.sort((a, b) => b.at.compareTo(a.at));
       }
       if (!mounted) return;
       setState(() {
         me = profile;
         jobs = list;
         online = total;
+        activity = events;
         loading = false;
         error = null;
       });
@@ -166,27 +184,11 @@ class _ShellState extends State<Shell> {
             at.isBefore(to);
       }).fold(0, (sum, j) => sum + (j['fee'] as int));
 
-  Widget card(Widget child, {Color color = Colors.white}) => Container(
+  Widget card(Widget child) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: const [
-              BoxShadow(color: Color(0x14000000), blurRadius: 10)
-            ]),
+        decoration: softCard(),
         child: child,
-      );
-
-  Widget stat(IconData icon, Color color, String value, String label) =>
-      Expanded(
-        child: card(Column(children: [
-          Icon(icon, color: color),
-          Text(value,
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          Text(label, style: const TextStyle(fontSize: 12)),
-        ])),
       );
 
   void open(Row_ j) => Navigator.push(context,
@@ -239,92 +241,95 @@ class _ShellState extends State<Shell> {
           onRefresh: load,
           child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 40),
               children: [
                 if (error != null) Text(error!),
-                ...children,
+                for (var i = 0; i < children.length; i++) Appear(order: i, child: children[i]),
               ]),
         ),
       );
 
+  void showActivity() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(18), children: [
+            const Text("Today's Activity",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            if (activity.isEmpty) const Text('Nothing yet today.'),
+            for (final a in activity) ActivityRow(a),
+          ]),
+        ),
+      );
+
+  String get onlineTime => online.inMinutes < 60
+      ? '${online.inMinutes} mins'
+      : '${(online.inMinutes / 60).toStringAsFixed(1)} hrs';
+
   Widget home() {
     final tomorrow = DateTime(midnight.year, midnight.month, midnight.day + 1);
     final yesterday = DateTime(midnight.year, midnight.month, midnight.day - 1);
-    final today = earned(midnight, tomorrow);
-    final before = earned(yesterday, midnight);
     final count = jobs.where((j) {
       final at = time(j['delivered_at']);
-      return j['rider_stage'] == 'completed' &&
-          at != null &&
-          !at.isBefore(midnight);
+      return j['rider_stage'] == 'completed' && at != null && !at.isBefore(midnight);
     }).length;
     final isOnline = me?['online'] == true;
     return page([
-      Row(children: [
-        Image.asset('assets/images/logo.png', height: 34),
-        const Text('IVO',
-            style: TextStyle(
-                color: navy, fontSize: 26, fontWeight: FontWeight.w800)),
-        const Spacer(),
-        IconButton(
-            onPressed: () => toast(context, 'Notifications are not ready yet.'),
-            icon: const Icon(Icons.notifications_none)),
-        IconButton(
-            onPressed: () => setState(() => tab = 3),
-            icon: CircleAvatar(
-                backgroundImage: photo == null
-                    ? const AssetImage('assets/images/avatar.jpg')
-                        as ImageProvider
-                    : NetworkImage(photo!))),
-      ]),
-      Text('Hello, ${me?['name']} 👋',
-          style: const TextStyle(
-              color: navy, fontSize: 20, fontWeight: FontWeight.w800)),
+      HomeHeader(
+        name: '${me?['name']}'.split(' ').first,
+        photo: photo == null
+            ? const AssetImage('assets/images/avatar.jpg') as ImageProvider
+            : NetworkImage(photo!),
+        alert: requests.isNotEmpty,
+        onBell: () => requests.isEmpty
+            ? toast(context, 'No new requests.')
+            : setState(() => tab = 1),
+        onProfile: () => setState(() => tab = 3),
+      ),
+      const SizedBox(height: 14),
+      EarningsCard(
+        today: earned(midnight, tomorrow),
+        yesterday: earned(yesterday, midnight),
+        hidden: hideMoney,
+        onHide: () => setState(() => hideMoney = !hideMoney),
+        onDetails: () => setState(() => tab = 2),
+      ),
       const SizedBox(height: 12),
-      card(
-          color: purple,
-          Row(children: [
-            Expanded(
-              child: Text(
-                  "Today's Earnings\n₦$today"
-                  '${before > 0 ? '\n${((today - before) * 100 / before).round()}% vs yesterday' : ''}',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800)),
-            ),
-            const Icon(Icons.bar_chart, color: Colors.white54, size: 64),
-          ])),
       Row(children: [
-        stat(Icons.inventory_2, purple, '$count', 'Deliveries'),
-        const SizedBox(width: 8),
-        stat(Icons.schedule, purple,
-            '${(online.inMinutes / 60).toStringAsFixed(1)} hrs', 'Online'),
-        const SizedBox(width: 8),
-        stat(Icons.star, orange, 'New', 'Rating'),
+        StatTile(
+            icon: Icons.inventory_2_rounded, value: '$count', label: 'Completed\nDeliveries'),
+        const SizedBox(width: 10),
+        StatTile(icon: Icons.schedule_rounded, value: onlineTime, label: 'Online'),
+        const SizedBox(width: 10),
+        const StatTile(
+            icon: Icons.star_rounded, color: Color(0xFFF59E0B), value: 'Not Rated', label: 'Yet'),
       ]),
-      card(SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(isOnline ? 'You are Online' : 'You are Offline'),
-        activeTrackColor: Colors.green,
-        value: isOnline,
-        onChanged: busy ? null : (v) => run('set_online', {'p_online': v}),
-      )),
+      const SizedBox(height: 14),
+      OnlineCard(
+          online: isOnline,
+          onChanged: busy ? null : (v) => run('set_online', {'p_online': v})),
+      if (locationBlocked)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text(
+              'Turn on location and allow KIVO Rider to use it, so businesses can see you.',
+              style: TextStyle(color: Colors.red)),
+        ),
+      const SizedBox(height: 8),
       Row(children: [
         const Expanded(
             child: Text('New Requests',
-                style: TextStyle(fontWeight: FontWeight.w800))),
+                style: TextStyle(color: navy, fontSize: 18, fontWeight: FontWeight.w800))),
         TextButton(
-            onPressed: () => setState(() => tab = 1),
-            child: const Text('See all →')),
+            onPressed: () => setState(() => tab = 1), child: const Text('See All →')),
       ]),
-      if (locationBlocked)
-        const Text(
-            'Turn on location and allow KIVO Rider to use it, so businesses can see you.',
-            style: TextStyle(color: Colors.red)),
       if (requests.isEmpty)
-        Text(isOnline ? 'No requests yet.' : 'Go online to see open requests.'),
-      ...requests.take(2).map(job),
+        WaitingForRequests(online: isOnline)
+      else
+        Column(children: requests.take(2).map(job).toList()),
+      const SizedBox(height: 16),
+      ActivityCard(items: activity, onSeeAll: showActivity),
     ]);
   }
 
@@ -335,7 +340,20 @@ class _ShellState extends State<Shell> {
     }
     if (me == null) return const Profile();
     return Scaffold(
-      body: switch (tab) {
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 320),
+        switchInCurve: Curves.easeOutCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero)
+                .animate(animation),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(tab),
+          child: switch (tab) {
         0 => home(),
         1 => page([
             const Text('Deliveries',
@@ -345,8 +363,15 @@ class _ShellState extends State<Shell> {
             ...jobs.map(job),
           ]),
         2 => Earnings(jobs: jobs),
-        _ => Profile(onTab: (i) => setState(() => tab = i)),
-      },
+        _ => Profile(
+            onTab: (i) => setState(() => tab = i),
+            onPhoto: () {
+              photo = null;
+              load();
+            }),
+          },
+        ),
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
           backgroundColor: purple,

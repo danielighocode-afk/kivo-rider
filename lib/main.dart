@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth.dart';
 import 'home.dart';
+import 'motion.dart';
 
 const purple = Color(0xFF5B21E6);
 const navy = Color(0xFF12102A);
-const background = Color(0xFFF8F7FC);
+const background = Color(0xFFF7F3FE);
 const orange = Color(0xFFF59E0B);
 
 SupabaseClient get db => Supabase.instance.client;
@@ -23,6 +24,8 @@ Future<void> main() async {
       fontFamily: 'Jakarta',
       colorScheme: ColorScheme.fromSeed(seedColor: purple, primary: purple),
       scaffoldBackgroundColor: background,
+      pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {TargetPlatform.android: SlideFade()}),
       appBarTheme: const AppBarTheme(
           backgroundColor: background, foregroundColor: navy, centerTitle: true),
       filledButtonTheme: FilledButtonThemeData(
