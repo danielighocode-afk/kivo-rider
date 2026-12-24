@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'avatars.dart';
 import 'main.dart';
 import 'motion.dart';
 
@@ -36,7 +37,7 @@ class HomeHeader extends StatelessWidget {
       required this.onProfile});
 
   final String name;
-  final ImageProvider photo;
+  final ImageProvider? photo;
   final bool alert;
   final VoidCallback onBell;
   final VoidCallback onProfile;
@@ -62,7 +63,7 @@ class HomeHeader extends StatelessWidget {
             const SizedBox(width: 4),
             GestureDetector(
               onTap: onProfile,
-              child: CircleAvatar(radius: 26, backgroundColor: lavender, backgroundImage: photo),
+              child: RiderPicture(name: name, image: photo, radius: 26),
             ),
           ]),
           const SizedBox(height: 6),
@@ -92,7 +93,7 @@ class EarningsCard extends StatelessWidget {
 
   String get compared {
     if (today == yesterday) return 'Same as yesterday';
-    if (yesterday == 0) return 'Up from ₦0 yesterday';
+    if (yesterday == 0) return 'Up from ${naira(0)} yesterday';
     final percent = ((today - yesterday).abs() * 100 / yesterday).round();
     return '$percent% ${today > yesterday ? 'more' : 'less'} than yesterday';
   }
@@ -136,16 +137,29 @@ class EarningsCard extends StatelessWidget {
                 ),
               ]),
               // Counts up to the new amount whenever it changes.
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: today.toDouble()),
-                duration: const Duration(milliseconds: 900),
-                curve: Curves.easeOutCubic,
-                builder: (_, v, __) => Text(hidden ? '₦ ••••' : '₦${v.round()}',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 40,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800)),
+              // Shrinks long amounts so they never run into the rider picture.
+              Padding(
+                padding: const EdgeInsets.only(right: 122),
+                child: SizedBox(
+                  height: 46,
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: today.toDouble()),
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, v, __) => Text(
+                          hidden ? '₦ ••••' : naira(v.roundToDouble()),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 40,
+                              height: 1.1,
+                              fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ),
               ),
               const Spacer(),
               Row(children: [

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'avatars.dart';
 import 'dashboard.dart';
 import 'location.dart';
 import 'main.dart';
@@ -40,7 +41,7 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     load();
-    timer = Timer.periodic(const Duration(seconds: 20), (_) => load());
+    timer = Timer.periodic(const Duration(seconds: 10), (_) => load());
   }
 
   @override
@@ -116,7 +117,7 @@ class _ShellState extends State<Shell> {
       final events = <Activity>[];
       if (profile != null) {
         final path = profile['avatar_path'] as String?;
-        if (path != null && photo == null) {
+        if (path != null && !isAvatar(path) && photo == null) {
           photo = await db.storage.from('rider-files').createSignedUrl(path, 60 * 60 * 24 * 7);
         }
         list = List<Row_>.from(await db.rpc('rider_deliveries') as List);
@@ -205,7 +206,7 @@ class _ShellState extends State<Shell> {
         Expanded(
             child: Text('${j['business_name']}\n${j['code']}',
                 style: const TextStyle(fontWeight: FontWeight.w700))),
-        Chip(label: Text('₦${j['fee']}')),
+        Chip(label: Text(naira(j['fee'] as int))),
       ]),
       Text('Pickup: ${j['pickup_address']}\nDrop-off: ${j['dropoff_address']}'),
       if (j['recipient_name'] != null)
@@ -279,9 +280,7 @@ class _ShellState extends State<Shell> {
     return page([
       HomeHeader(
         name: '${me?['name']}'.split(' ').first,
-        photo: photo == null
-            ? const AssetImage('assets/images/avatar.jpg') as ImageProvider
-            : NetworkImage(photo!),
+        photo: riderImage(me?['avatar_path'] as String?, photo),
         alert: requests.isNotEmpty,
         onBell: () => requests.isEmpty
             ? toast(context, 'No new requests.')

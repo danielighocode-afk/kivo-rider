@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'earnings_chart.dart';
 import 'main.dart';
 import 'motion.dart';
 
@@ -44,7 +45,7 @@ class _EarningsState extends State<Earnings> {
       final i = [d.weekday - 1, (d.day - 1) ~/ 7, d.month - 1][range];
       values[i] += j['fee'] as int;
     }
-    final top = values.fold<int>(1, (m, v) => v > m ? v : m);
+    final current = [now.weekday - 1, (now.day - 1) ~/ 7, now.month - 1][range];
     return SafeArea(
       child: ListView(padding: const EdgeInsets.all(18), children: [
         const Text('Earnings',
@@ -55,7 +56,7 @@ class _EarningsState extends State<Earnings> {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
               color: purple, borderRadius: BorderRadius.circular(18)),
-          child: Text('Total Earnings\n₦$total',
+          child: Text('Total Earnings\n${naira(total)}',
               style: const TextStyle(
                   color: Colors.white,
                   fontSize: 26,
@@ -71,26 +72,7 @@ class _EarningsState extends State<Earnings> {
                 onSelected: (_) => setState(() => range = i)),
         ]),
         const SizedBox(height: 16),
-        SizedBox(
-          height: 150,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (var i = 0; i < values.length; i++)
-              Expanded(
-                child:
-                    Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  AnimatedContainer(
-                      duration: const Duration(milliseconds: 500),
-                      curve: Curves.easeOutCubic,
-                      height: 4 + 116 * values[i] / top,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                          color: purple,
-                          borderRadius: BorderRadius.circular(6))),
-                  Text(labels[i], style: const TextStyle(fontSize: 11)),
-                ]),
-              ),
-          ]),
-        ),
+        EarningsChart(labels: labels, values: values, current: current),
         const SizedBox(height: 16),
         const Text('Recent Activity',
             style: TextStyle(fontWeight: FontWeight.w800)),
@@ -101,7 +83,7 @@ class _EarningsState extends State<Earnings> {
               leading: const Icon(Icons.check_circle, color: Colors.green),
               title: Text('Delivery #${j['code']}'),
               subtitle: Text('${at(j).day}/${at(j).month}/${at(j).year}'),
-              trailing: Text('+ ₦${j['fee']}'),
+              trailing: Text('+ ${naira(j['fee'] as int)}'),
             ),
           ),
       ]),

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'avatars.dart';
 import 'crop.dart';
 import 'dashboard.dart';
 import 'main.dart';
@@ -104,7 +105,8 @@ class _ProfileState extends State<Profile> {
           .timeout(const Duration(seconds: 15));
       final path = row['avatar_path'] as String?;
       var url = newPhoto ? null : photo;
-      if (path != null) {
+      if (isAvatar(path)) url = null;
+      if (path != null && !isAvatar(path)) {
         url ??= await db.storage
             .from('rider-files')
             .createSignedUrl(path, 60 * 60 * 24 * 7)
@@ -140,10 +142,37 @@ class _ProfileState extends State<Profile> {
   }
 
   Future<void> _changePhoto() async {
-    if (await pickAndUpload(context, 'photo')) {
-      widget.onPhoto?.call();
-      await _load(newPhoto: true);
+    final upload = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+              leading: const Icon(Icons.photo_library_rounded, color: purple),
+              title: const Text('Upload photo'),
+              onTap: () => Navigator.pop(sheet, true)),
+          ListTile(
+              leading: const Icon(Icons.face_rounded, color: purple),
+              title: const Text('Choose avatar'),
+              onTap: () => Navigator.pop(sheet, false)),
+        ]),
+      ),
+    );
+    if (upload == null || !mounted) return;
+    if (upload) {
+      if (!await pickAndUpload(context, 'photo')) return;
+    } else {
+      final chosen = await chooseAvatar(context, me?['avatar_path'] as String?);
+      if (chosen == null) return;
+      try {
+        await db.from('rider_profiles').update({'avatar_path': chosen}).eq('id', uid);
+      } catch (_) {
+        if (mounted) toast(context, 'That did not work. Try again.');
+        return;
+      }
     }
+    widget.onPhoto?.call();
+    await _load(newPhoto: true);
   }
 
   Widget _header(Map<String, dynamic> row, String status) {
@@ -160,12 +189,10 @@ class _ProfileState extends State<Profile> {
           Container(
             padding: const EdgeInsets.all(3),
             decoration: const BoxDecoration(color: purple, shape: BoxShape.circle),
-            child: CircleAvatar(
+            child: RiderPicture(
+              name: '${row['name']}',
+              image: riderImage(row['avatar_path'] as String?, photo),
               radius: 56,
-              backgroundColor: lavender,
-              backgroundImage: photo == null
-                  ? const AssetImage('assets/images/avatar.jpg') as ImageProvider
-                  : NetworkImage(photo!),
             ),
           ),
           const Positioned(

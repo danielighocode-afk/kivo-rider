@@ -45,6 +45,12 @@ Future<void> main() async {
   ));
 }
 
+/// ₦15,000.00: commas at every thousand, with kobo.
+String naira(num amount) {
+  final parts = amount.toStringAsFixed(2).split('.');
+  return '₦${parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')}.${parts[1]}';
+}
+
 void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
     .showSnackBar(SnackBar(content: Text(text)));
 

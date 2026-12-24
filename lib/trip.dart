@@ -554,7 +554,7 @@ class _TripState extends State<Trip> {
                   '${j['recipient_name'] ?? 'Customer (shown after accepting)'}',
                   '${j['dropoff_address']}',
                   j['recipient_phone'] as String?),
-              Text('Earnings  ₦${j['fee']}',
+              Text('Earnings  ${naira(j['fee'] as num)}',
                   style: const TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w800)),
               if (target != null && stage != null && open)
@@ -706,7 +706,7 @@ class Done extends StatelessWidget {
                       leading: const Icon(Icons.account_balance_wallet,
                           color: purple, size: 40),
                       title: const Text('Earnings'),
-                      subtitle: Text('₦$fee',
+                      subtitle: Text(naira(fee),
                           style: const TextStyle(
                               fontSize: 28, fontWeight: FontWeight.w800)))),
               FilledButton(
