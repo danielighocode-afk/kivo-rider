@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dashboard.dart';
 import 'earnings_chart.dart';
 import 'main.dart';
 import 'motion.dart';
