@@ -142,13 +142,15 @@ class SignUpLayout extends StatefulWidget {
     required this.google,
     required this.fields,
     required this.onSubmit,
-    required this.onSignIn,
+    required this.onSwitch,
+    this.signIn = false,
   });
+  final bool signIn;
   final String art;
   final Widget google;
   final List<Widget> fields;
   final Future<void> Function() onSubmit;
-  final VoidCallback onSignIn;
+  final VoidCallback onSwitch;
   @override
   State<SignUpLayout> createState() => _SignUpLayoutState();
 }
@@ -221,15 +223,18 @@ class _SignUpLayoutState extends State<SignUpLayout> {
                             ),
                           ),
                   ),
-                  BlackButton(busy ? 'Please wait...' : 'Sign Up',
+                  BlackButton(busy ? 'Please wait...' : widget.signIn ? 'Sign In' : 'Sign Up',
                       onPressed: busy ? null : submit),
                   const SizedBox(height: 6),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Flexible(child: Text('Already have an account?')),
+                    Flexible(
+                        child: Text(widget.signIn
+                            ? "Don't have an account?"
+                            : 'Already have an account?')),
                     TextButton(
-                        onPressed: widget.onSignIn,
-                        child: const Text('Sign In',
-                            style: TextStyle(color: Color(0xFF5B16B5)))),
+                        onPressed: widget.onSwitch,
+                        child: Text(widget.signIn ? 'Sign Up' : 'Sign In',
+                            style: const TextStyle(color: Color(0xFF5B16B5)))),
                   ]),
                 ]),
               ),
@@ -261,7 +266,8 @@ class _Or extends StatelessWidget {
 }
 
 class PasswordField extends StatefulWidget {
-  const PasswordField(this.controller, {super.key});
+  const PasswordField(this.controller, {super.key, this.hint = 'Create Password'});
+  final String hint;
   final TextEditingController controller;
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -275,7 +281,7 @@ class _PasswordFieldState extends State<PasswordField> {
         child: TextField(
           controller: widget.controller,
           obscureText: hidden,
-          decoration: pill('Create Password', Icons.lock,
+          decoration: pill(widget.hint, Icons.lock,
               suffix: IconButton(
                 tooltip: hidden ? 'Show password' : 'Hide password',
                 icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),

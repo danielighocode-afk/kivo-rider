@@ -64,18 +64,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Widget _field(TextEditingController c, String label, IconData icon,
-          {bool hide = false, TextInputType? type}) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(
-            controller: c,
-            obscureText: hide,
-            keyboardType: type,
-            decoration: InputDecoration(
-                labelText: label, prefixIcon: Icon(icon, color: purple))),
-      );
-
   @override
   Widget build(BuildContext context) => widget.signUp
       ? SignUpLayout(
@@ -91,50 +79,25 @@ class _AuthScreenState extends State<AuthScreen> {
             PasswordField(password),
           ],
           onSubmit: _submit,
-          onSignIn: () => Navigator.pushReplacement(
+          onSwitch: () => Navigator.pushReplacement(
               context,
               MaterialPageRoute<void>(
                   builder: (_) => const AuthScreen(signUp: false))),
         )
-      : Scaffold(
-        body: ListView(padding: EdgeInsets.zero, children: [
-          Stack(children: [
-            ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(bottom: Radius.circular(36)),
-              child: Image.asset('assets/images/welcome.jpg',
-                  height: 280,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, -0.4)),
-            ),
-            const SafeArea(child: BackButton(color: navy)),
-          ]),
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(children: [
-              const Text('Welcome back',
-                  style: TextStyle(
-                      color: navy, fontSize: 26, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 20),
-              _field(email, 'Email', Icons.mail_outline,
-                  type: TextInputType.emailAddress),
-              _field(password, 'Password', Icons.lock_outline, hide: true),
-              const SizedBox(height: 8),
-              FilledButton(
-                  onPressed: busy ? null : _submit,
-                  child: Text(busy ? 'Please wait...' : 'Sign In  →')),
-              const SizedBox(height: 12),
-              const GoogleButton(
-                  redirect: 'com.kivo.rider://login-callback', next: riderGate),
-              TextButton(
-                  onPressed: () => Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute<void>(
-                          builder: (_) => const AuthScreen(signUp: true))),
-                  child: const Text('Create a new account')),
-            ]),
-          ),
-        ]),
-      );
+      : SignUpLayout(
+          signIn: true,
+          art: 'assets/images/signup_rider.png',
+          google: const GoogleButton(
+              redirect: 'com.kivo.rider://login-callback', next: riderGate),
+          fields: [
+            Field(email, 'Email Address', Icons.mail,
+                type: TextInputType.emailAddress),
+            PasswordField(password, hint: 'Password'),
+          ],
+          onSubmit: _submit,
+          onSwitch: () => Navigator.pushReplacement(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) => const AuthScreen(signUp: true))),
+        );
 }
