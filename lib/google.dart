@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'signup_ui.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -55,16 +56,11 @@ class _GoogleButtonState extends State<GoogleButton> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-          onPressed: _start,
-          icon: const Icon(Icons.account_circle_outlined),
-          label: const Text('Continue with Google'),
-        ),
+  Widget build(BuildContext context) => OutlinedButton.icon(
+        style: outlinePill,
+        onPressed: _start,
+        icon: Image.asset('assets/images/google_g.png', width: 22),
+        label: const Text('Continue with Google'),
       );
 }
 
@@ -82,6 +78,7 @@ class AccountGate extends StatefulWidget {
 class _AccountGateState extends State<AccountGate> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  final _address = TextEditingController();
   String? _type, _kind, _error;
   bool _loading = true, _saving = false;
 
@@ -105,6 +102,7 @@ class _AccountGateState extends State<AccountGate> {
   void dispose() {
     _name.dispose();
     _phone.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -124,8 +122,13 @@ class _AccountGateState extends State<AccountGate> {
 
   Future<void> _save() async {
     final business = widget.role == 'business';
-    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty || (business && _type == null)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Fill every box')));
+    final phone = nigerianPhone(_phone.text);
+    if (_name.text.trim().isEmpty || _address.text.trim().isEmpty || (business && _type == null)) {
+      say(context, 'Fill every box');
+      return;
+    }
+    if (phone == null) {
+      say(context, 'Enter a valid phone number');
       return;
     }
     setState(() => _saving = true);
@@ -133,7 +136,8 @@ class _AccountGateState extends State<AccountGate> {
       await _db.rpc('complete_google_signup', params: {
         'p_role': widget.role,
         'p_name': _name.text.trim(),
-        'p_phone': _phone.text.trim(),
+        'p_phone': phone,
+        'p_address': _address.text.trim(),
         'p_type': _type,
       });
       await _check();
@@ -196,29 +200,13 @@ class _AccountGateState extends State<AccountGate> {
     final business = widget.role == 'business';
     return _page([
       _heading('Finish setting up'),
-      TextField(
-          controller: _name,
-          decoration: InputDecoration(labelText: business ? 'Business name' : 'Full name')),
-      const SizedBox(height: 14),
-      if (business) ...[
-        DropdownButtonFormField<String>(
-          hint: const Text('Business type'),
-          items: [
-            for (final t in ['Restaurant', 'Supermarket', 'Pharmacy', 'Online vendor', 'Other'])
-              DropdownMenuItem(value: t, child: Text(t)),
-          ],
-          onChanged: (v) => _type = v,
-        ),
-        const SizedBox(height: 14),
-      ],
-      TextField(
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(labelText: 'Phone number')),
-      const SizedBox(height: 20),
-      FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Please wait...' : 'Continue')),
+      Field(_name, business ? 'Business Name' : 'Full Name',
+          business ? Icons.storefront : Icons.person),
+      if (business) CategoryField(onChanged: (v) => _type = v),
+      Field(_address, business ? 'Business Address' : 'Delivery Location', Icons.location_on),
+      PhoneField(_phone),
+      const SizedBox(height: 10),
+      BlackButton(_saving ? 'Please wait...' : 'Continue', onPressed: _saving ? null : _save),
     ]);
   }
 }

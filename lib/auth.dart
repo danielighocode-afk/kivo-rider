@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'google.dart';
 import 'main.dart';
+import 'signup_ui.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.signUp});
@@ -15,14 +16,20 @@ class _AuthScreenState extends State<AuthScreen> {
   final phone = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
+  final location = TextEditingController();
   bool busy = false;
 
   Future<void> _submit() async {
+    final mobile = nigerianPhone(phone.text);
     if (email.text.trim().isEmpty ||
         password.text.length < 6 ||
         (widget.signUp &&
-            (name.text.trim().isEmpty || phone.text.trim().isEmpty))) {
+            (name.text.trim().isEmpty || location.text.trim().isEmpty))) {
       toast(context, 'Fill every box. Password needs 6 or more characters.');
+      return;
+    }
+    if (widget.signUp && mobile == null) {
+      toast(context, 'Enter a valid phone number.');
       return;
     }
     setState(() => busy = true);
@@ -34,7 +41,8 @@ class _AuthScreenState extends State<AuthScreen> {
               data: {
                   'role': 'rider',
                   'name': name.text.trim(),
-                  'phone': phone.text.trim()
+                  'phone': mobile,
+                  'delivery_location': location.text.trim()
                 })
           : await db.auth.signInWithPassword(
               email: email.text.trim(), password: password.text);
@@ -69,7 +77,26 @@ class _AuthScreenState extends State<AuthScreen> {
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => widget.signUp
+      ? SignUpLayout(
+          art: 'assets/images/signup_rider.png',
+          google: const GoogleButton(
+              redirect: 'com.kivo.rider://login-callback', next: riderGate),
+          fields: [
+            Field(name, 'Full Name', Icons.person),
+            Field(email, 'Email Address', Icons.mail,
+                type: TextInputType.emailAddress),
+            PhoneField(phone),
+            Field(location, 'Delivery Location', Icons.location_on),
+            PasswordField(password),
+          ],
+          onSubmit: _submit,
+          onSignIn: () => Navigator.pushReplacement(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) => const AuthScreen(signUp: false))),
+        )
+      : Scaffold(
         body: ListView(padding: EdgeInsets.zero, children: [
           Stack(children: [
             ClipRRect(
@@ -86,37 +113,26 @@ class _AuthScreenState extends State<AuthScreen> {
           Padding(
             padding: const EdgeInsets.all(24),
             child: Column(children: [
-              Text(widget.signUp ? 'Create your account' : 'Welcome back',
-                  style: const TextStyle(
+              const Text('Welcome back',
+                  style: TextStyle(
                       color: navy, fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 20),
-              if (widget.signUp)
-                _field(name, 'Full name', Icons.person_outline),
-              if (widget.signUp)
-                _field(phone, 'Phone number', Icons.phone_outlined,
-                    type: TextInputType.phone),
               _field(email, 'Email', Icons.mail_outline,
                   type: TextInputType.emailAddress),
               _field(password, 'Password', Icons.lock_outline, hide: true),
               const SizedBox(height: 8),
               FilledButton(
                   onPressed: busy ? null : _submit,
-                  child: Text(busy
-                      ? 'Please wait...'
-                      : widget.signUp
-                          ? 'Create account  →'
-                          : 'Sign In  →')),
+                  child: Text(busy ? 'Please wait...' : 'Sign In  →')),
+              const SizedBox(height: 12),
               const GoogleButton(
                   redirect: 'com.kivo.rider://login-callback', next: riderGate),
               TextButton(
                   onPressed: () => Navigator.pushReplacement(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) =>
-                              AuthScreen(signUp: !widget.signUp))),
-                  child: Text(widget.signUp
-                      ? 'I already have an account'
-                      : 'Create a new account')),
+                          builder: (_) => const AuthScreen(signUp: true))),
+                  child: const Text('Create a new account')),
             ]),
           ),
         ]),
