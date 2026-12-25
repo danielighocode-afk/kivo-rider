@@ -146,7 +146,7 @@ class _ShellState extends State<Shell> {
         for (final j in list) {
           final at = time(j['delivered_at']);
           if (j['rider_stage'] == 'completed' && at != null && !at.isBefore(midnight)) {
-            events.add(Activity(at, 'Delivered ${j['code']}'));
+            events.add(Activity(at, 'Delivered ${j['code']}', j));
           }
         }
         events.sort((a, b) => b.at.compareTo(a.at));
@@ -263,8 +263,23 @@ class _ShellState extends State<Shell> {
                       color: state.color, fontSize: 11, fontWeight: FontWeight.w700)),
             ),
           ]),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 36,
+                height: 36,
+                color: lavender,
+                child: photos[j['id']] == null
+                    ? const Icon(Icons.storefront_rounded, color: purple, size: 22)
+                    : Image.network(photos[j['id']]!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            const Icon(Icons.storefront_rounded, color: purple, size: 22)),
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Text('${j['business_name']}',
                   maxLines: 1,

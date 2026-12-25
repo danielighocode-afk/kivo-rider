@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dashboard.dart';
 import 'earnings_chart.dart';
+import 'job.dart';
 import 'main.dart';
 import 'motion.dart';
 
@@ -17,14 +18,17 @@ class _EarningsState extends State<Earnings> {
   DateTime at(Map<String, dynamic> j) =>
       DateTime.parse(j['delivered_at'] as String).toLocal();
 
-  Widget _tile(String value, String label) => Expanded(
+  Widget _tile(String value, String label, {int? money}) => Expanded(
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
           decoration: softCard(),
           child: Column(children: [
             FittedBox(
-                child: Text(value,
-                    style: const TextStyle(color: navy, fontWeight: FontWeight.w800))),
+                child: money == null
+                    ? Text(value,
+                        style: const TextStyle(color: navy, fontWeight: FontWeight.w800))
+                    : Money(money,
+                        style: const TextStyle(color: navy, fontWeight: FontWeight.w800))),
             Text(label, style: const TextStyle(color: muted, fontSize: 11)),
           ]),
         ),
@@ -82,7 +86,7 @@ class _EarningsState extends State<Earnings> {
             ]),
             const SizedBox(height: 14),
             FittedBox(
-                child: Text(naira(total),
+                child: Money(total,
                     style: const TextStyle(
                         color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800))),
           ]),
@@ -102,9 +106,9 @@ class _EarningsState extends State<Earnings> {
         Row(children: [
           _tile('${list.length}', 'Deliveries'),
           const SizedBox(width: 8),
-          _tile(naira(list.isEmpty ? 0 : total ~/ list.length), 'Average'),
+          _tile('', 'Average', money: list.isEmpty ? 0 : total ~/ list.length),
           const SizedBox(width: 8),
-          _tile(naira(values.fold<int>(0, (a, b) => a > b ? a : b)),
+          _tile('', money: values.fold<int>(0, (a, b) => a > b ? a : b),
               ['Best day', 'Best week', 'Best month'][range]),
         ]),
         const SizedBox(height: 16),
@@ -116,8 +120,11 @@ class _EarningsState extends State<Earnings> {
             child: Container(
               margin: const EdgeInsets.only(top: 8),
               decoration: softCard(),
-              child: ListTile(
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListTile(
                 dense: true,
+                onTap: () => openReceipt(context, j),
                 leading: const CircleAvatar(
                     backgroundColor: lavender,
                     child: Icon(Icons.check_rounded, color: purple)),
@@ -126,6 +133,7 @@ class _EarningsState extends State<Earnings> {
                 subtitle: Text('${at(j).day}/${at(j).month}/${at(j).year}'),
                 trailing: Text('+ ${naira(j['fee'] as int)}',
                     style: const TextStyle(color: green, fontWeight: FontWeight.w800)),
+              ),
               ),
             ),
           ),

@@ -1,3 +1,4 @@
+import 'main.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -92,4 +93,21 @@ class SlideFade extends PageTransitionsBuilder {
       ),
     );
   }
+}
+
+/// Money that counts up when it first shows, and rolls to each new amount.
+class Money extends StatelessWidget {
+  const Money(this.value, {super.key, this.style, this.prefix = ''});
+
+  final int value;
+  final TextStyle? style;
+  final String prefix;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: value.toDouble()),
+        duration: const Duration(milliseconds: 1100),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => Text('$prefix${naira(v.round())}', style: style),
+      );
 }

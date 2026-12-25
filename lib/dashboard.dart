@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'avatars.dart';
+import 'job.dart';
 import 'main.dart';
 import 'motion.dart';
 
@@ -16,7 +17,10 @@ BoxDecoration softCard({Color color = Colors.white, double radius = 20}) => BoxD
 
 /// One line in "Your Activity".
 class Activity {
-  Activity(this.at, this.text);
+  Activity(this.at, this.text, [this.job]);
+
+  /// The delivery behind this line, if any. Tapping it opens the receipt.
+  final Row_? job;
 
   final DateTime at;
   final String text;
@@ -47,11 +51,22 @@ class HomeHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Image.asset('assets/images/logo.png', height: 34),
-            const SizedBox(width: 6),
-            const Text('KIVO',
-                style: TextStyle(color: navy, fontSize: 24, fontWeight: FontWeight.w800)),
-            const Spacer(),
+            GestureDetector(
+              onTap: onProfile,
+              child: RiderPicture(name: name, image: photo, radius: 28),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Hello, $name 👋',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: navy, fontSize: 21, fontWeight: FontWeight.w800)),
+                const Text('Ready to deliver?',
+                    style: TextStyle(color: muted, fontSize: 14)),
+              ]),
+            ),
             IconButton(
               tooltip: 'Notifications',
               onPressed: onBell,
@@ -60,18 +75,7 @@ class HomeHeader extends StatelessWidget {
                   smallSize: 9,
                   child: const Icon(Icons.notifications_none_rounded, color: navy, size: 28)),
             ),
-            const SizedBox(width: 4),
-            GestureDetector(
-              onTap: onProfile,
-              child: RiderPicture(name: name, image: photo, radius: 26),
-            ),
           ]),
-          const SizedBox(height: 6),
-          Text('Hello, $name 👋',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: navy, fontSize: 25, fontWeight: FontWeight.w800)),
-          const Text('Ready to deliver?', style: TextStyle(color: muted, fontSize: 15)),
         ],
       );
 }
@@ -365,15 +369,19 @@ class ActivityRow extends StatelessWidget {
   final Activity item;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          const Icon(Icons.check_circle, color: green),
-          const SizedBox(width: 10),
-          Expanded(child: Text(item.text, style: const TextStyle(color: navy))),
-          Text(item.time, style: const TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(width: 6),
-        ]),
+  Widget build(BuildContext context) => InkWell(
+        onTap: item.job == null ? null : () => openReceipt(context, item.job!),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            const Icon(Icons.check_circle, color: green),
+            const SizedBox(width: 10),
+            Expanded(child: Text(item.text, style: const TextStyle(color: navy))),
+            Text(item.time, style: const TextStyle(color: muted, fontSize: 12)),
+            if (item.job != null) const Icon(Icons.chevron_right_rounded, color: muted, size: 18),
+            const SizedBox(width: 6),
+          ]),
+        ),
       );
 }
 

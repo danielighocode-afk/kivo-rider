@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dashboard.dart';
 import 'main.dart';
+import 'motion.dart';
 
 /// Short money for the side of the chart: ₦500, ₦15k, ₦1.5M.
 String _short(double v) {
@@ -48,7 +49,7 @@ class _EarningsChartState extends State<EarningsChart> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Earnings Trend',
             style: TextStyle(color: navy, fontWeight: FontWeight.w800)),
-        Text(naira(widget.values[i]),
+        Money(widget.values[i],
             style: const TextStyle(color: purple, fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         SizedBox(
