@@ -5,13 +5,13 @@ import 'motion.dart';
 
 const green = Color(0xFF16A34A);
 const muted = Color(0xFF6B6880);
-const lavender = Color(0xFFEDE7FF);
+const lavender = Color(0xFFF1EAFB);
 
 BoxDecoration softCard({Color color = Colors.white, double radius = 20}) => BoxDecoration(
     color: color,
     borderRadius: BorderRadius.circular(radius),
     boxShadow: const [
-      BoxShadow(color: Color(0x145B21E6), blurRadius: 16, offset: Offset(0, 6))
+      BoxShadow(color: Color(0x148C5CCC), blurRadius: 16, offset: Offset(0, 6))
     ]);
 
 /// One line in "Your Activity".
@@ -109,7 +109,7 @@ class EarningsCard extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [Color(0xFFF6F2FF), Color(0xFFE7DCFF)]),
           boxShadow: const [
-            BoxShadow(color: Color(0x265B21E6), blurRadius: 18, offset: Offset(0, 8))
+            BoxShadow(color: Color(0x268C5CCC), blurRadius: 18, offset: Offset(0, 8))
           ],
         ),
         child: Stack(children: [

@@ -5,12 +5,12 @@ import 'google.dart';
 import 'home.dart';
 import 'motion.dart';
 
-const purple = Color(0xFF5B21E6);
-const navy = Color(0xFF12102A);
+const purple = Color(0xFF8C5CCC);
+const navy = Color(0xFF241238);
 const background = Color(0xFFF7F3FE);
 const orange = Color(0xFFF26A4B);
 const amber = Color(0xFFF59E0B);
-const blue = Color(0xFF2F80ED);
+const blue = Color(0xFF8C5CCC);
 
 SupabaseClient get db => Supabase.instance.client;
 

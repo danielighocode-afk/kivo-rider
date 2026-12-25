@@ -59,8 +59,8 @@ class ReceiptScreen extends StatefulWidget {
 }
 
 class _ReceiptScreenState extends State<ReceiptScreen> {
-  static const _purple = Color(0xFF5B21E6);
-  static const _ink = Color(0xFF12102A);
+  static const _purple = Color(0xFF8C5CCC);
+  static const _ink = Color(0xFF241238);
   static const _grey = Color(0xFF6B6880);
 
   final _paper = GlobalKey();
@@ -181,7 +181,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               DecoratedBox(
                 decoration: const BoxDecoration(boxShadow: [
-                  BoxShadow(color: Color(0x1F5B21E6), blurRadius: 18, offset: Offset(0, 6))
+                  BoxShadow(color: Color(0x1F8C5CCC), blurRadius: 18, offset: Offset(0, 6))
                 ]),
                 child: RepaintBoundary(key: _paper, child: _receipt()),
               ),

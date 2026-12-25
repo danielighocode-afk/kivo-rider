@@ -16,6 +16,19 @@ class _EarningsState extends State<Earnings> {
   DateTime at(Map<String, dynamic> j) =>
       DateTime.parse(j['delivered_at'] as String).toLocal();
 
+  Widget _tile(String value, String label) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: softCard(),
+          child: Column(children: [
+            FittedBox(
+                child: Text(value,
+                    style: const TextStyle(color: navy, fontWeight: FontWeight.w800))),
+            Text(label, style: const TextStyle(color: muted, fontSize: 11)),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -53,14 +66,25 @@ class _EarningsState extends State<Earnings> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-              color: purple, borderRadius: BorderRadius.circular(18)),
-          child: Text('Total Earnings\n${naira(total)}',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800)),
+              gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF9C6CD4), Color(0xFF5C347C)]),
+              borderRadius: BorderRadius.circular(22)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Row(children: [
+              Expanded(
+                  child: Text('Total Earnings', style: TextStyle(color: Colors.white70))),
+              Icon(Icons.account_balance_wallet_rounded, color: Colors.white70),
+            ]),
+            const SizedBox(height: 14),
+            FittedBox(
+                child: Text(naira(total),
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800))),
+          ]),
         ),
         const SizedBox(height: 12),
         Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
@@ -73,17 +97,35 @@ class _EarningsState extends State<Earnings> {
         ]),
         const SizedBox(height: 16),
         EarningsChart(labels: labels, values: values, current: current),
+        const SizedBox(height: 12),
+        Row(children: [
+          _tile('${list.length}', 'Deliveries'),
+          const SizedBox(width: 8),
+          _tile(naira(list.isEmpty ? 0 : total ~/ list.length), 'Average'),
+          const SizedBox(width: 8),
+          _tile(naira(values.fold<int>(0, (a, b) => a > b ? a : b)),
+              ['Best day', 'Best week', 'Best month'][range]),
+        ]),
         const SizedBox(height: 16),
         const Text('Recent Activity',
             style: TextStyle(fontWeight: FontWeight.w800)),
         if (list.isEmpty) const Text('No earnings yet.'),
         for (final j in list)
           Appear(
-            child: ListTile(
-              leading: const Icon(Icons.check_circle, color: Colors.green),
-              title: Text('Delivery #${j['code']}'),
-              subtitle: Text('${at(j).day}/${at(j).month}/${at(j).year}'),
-              trailing: Text('+ ${naira(j['fee'] as int)}'),
+            child: Container(
+              margin: const EdgeInsets.only(top: 8),
+              decoration: softCard(),
+              child: ListTile(
+                dense: true,
+                leading: const CircleAvatar(
+                    backgroundColor: lavender,
+                    child: Icon(Icons.check_rounded, color: purple)),
+                title: Text('Delivery #${j['code']}',
+                    style: const TextStyle(color: navy, fontWeight: FontWeight.w800)),
+                subtitle: Text('${at(j).day}/${at(j).month}/${at(j).year}'),
+                trailing: Text('+ ${naira(j['fee'] as int)}',
+                    style: const TextStyle(color: green, fontWeight: FontWeight.w800)),
+              ),
             ),
           ),
       ]),

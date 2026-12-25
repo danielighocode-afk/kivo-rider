@@ -29,7 +29,7 @@ flutter:
   fonts:
     - family: Jakarta
       fonts:
-        - asset: assets/fonts/PlusJakartaSans-400.ttf
+        - asset: assets/fonts/PlusJakartaSans-600.ttf
         - asset: assets/fonts/PlusJakartaSans-700.ttf
           weight: 700
         - asset: assets/fonts/PlusJakartaSans-800.ttf

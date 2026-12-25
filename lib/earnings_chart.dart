@@ -119,42 +119,24 @@ class _Painter extends CustomPainter {
           color: i == picked ? purple : muted);
     }
 
-    final points = [
-      for (var i = 0; i <= current; i++)
-        Offset(left + step * (i + 0.5), bottom - (bottom - top) * values[i] / max * t),
-    ];
-    // Flat control points keep the curve from dipping below zero.
-    final line = Path()..moveTo(points.first.dx, points.first.dy);
-    for (var i = 1; i < points.length; i++) {
-      final a = points[i - 1], b = points[i];
-      final mid = (a.dx + b.dx) / 2;
-      line.cubicTo(mid, a.dy, mid, b.dy, b.dx, b.dy);
+    final width = step * 0.56 > 26 ? 26.0 : step * 0.56;
+    for (var i = 0; i <= current; i++) {
+      // A short stub marks a day with nothing earned.
+      final full = (bottom - top) * values[i] / max * t;
+      final height = full < 4 ? 4.0 : full;
+      final x = left + step * (i + 0.5) - width / 2;
+      final bar = Rect.fromLTWH(x, bottom - height, width, height);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(bar, const Radius.circular(7)),
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: i == picked
+                  ? const [Color(0xFF8C5CCC), Color(0xFF5C347C)]
+                  : const [Color(0xFFCBB3EC), Color(0xFFE5D8F6)],
+            ).createShader(bar));
     }
-    final area = Path.from(line)
-      ..lineTo(points.last.dx, bottom)
-      ..lineTo(points.first.dx, bottom)
-      ..close();
-    canvas.drawPath(
-        area,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x665B21E6), Color(0x005B21E6)],
-          ).createShader(Rect.fromLTRB(left, top, size.width, bottom)));
-    canvas.drawPath(
-        line,
-        Paint()
-          ..color = purple
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round);
-
-    final p = points[picked];
-    canvas.drawLine(Offset(p.dx, p.dy), Offset(p.dx, bottom),
-        Paint()..color = const Color(0x555B21E6));
-    canvas.drawCircle(p, 7, Paint()..color = Colors.white);
-    canvas.drawCircle(p, 4.5, Paint()..color = purple);
   }
 
   @override

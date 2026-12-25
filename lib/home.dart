@@ -228,91 +228,59 @@ class _ShellState extends State<Shell> {
               MaterialPageRoute<void>(builder: (_) => Trip(id: j['id'] as String))))
       .then((_) => load());
 
-  Widget stop(IconData icon, Color color, double size, String text) => Row(children: [
-        SizedBox(width: 24, child: Icon(icon, color: color, size: size)),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text, style: const TextStyle(color: navy, fontSize: 14))),
-      ]);
-
   Widget job(Row_ j) {
     final state = stateOf(j);
     final isNew = j['rider_stage'] == null && j['status'] == 'pending';
-    final picture = photos[j['id']];
-    const shop = Icon(Icons.storefront_rounded, color: purple, size: 28);
+    Widget line(IconData icon, Color color, String text) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(children: [
+            Icon(icon, color: color, size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: navy, fontSize: 13))),
+          ]),
+        );
     return GestureDetector(
         onTap: () => open(j),
         child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                width: 48,
-                height: 48,
-                color: lavender,
-                child: picture == null
-                    ? shop
-                    : Image.network(picture, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => shop),
-              ),
-            ),
-            const SizedBox(width: 10),
+          Row(children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${j['business_name']}',
-                    style: const TextStyle(
-                        color: navy, fontSize: 16, fontWeight: FontWeight.w800)),
-                Text('${j['code']}', style: const TextStyle(color: muted)),
-                Text(MaterialLocalizations.of(context).formatMediumDate(dateOf(j)),
-                    style: const TextStyle(color: muted, fontSize: 12)),
-              ]),
+              child: Text('${j['code']}  ·  ${MaterialLocalizations.of(context).formatShortMonthDay(dateOf(j))}',
+                  style: const TextStyle(color: muted, fontSize: 12)),
             ),
             UnreadBadge(j['id'] as String),
             const SizedBox(width: 6),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                    color: background, borderRadius: BorderRadius.circular(12)),
-                child: Text(naira(j['fee'] as int),
-                    style: const TextStyle(
-                        color: navy, fontSize: 16, fontWeight: FontWeight.w800)),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                    color: state.color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20)),
-                child: Text(state.label,
-                    style: TextStyle(
-                        color: state.color, fontSize: 12, fontWeight: FontWeight.w700)),
-              ),
-            ]),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                  color: state.color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20)),
+              child: Text(state.label,
+                  style: TextStyle(
+                      color: state.color, fontSize: 11, fontWeight: FontWeight.w700)),
+            ),
           ]),
-          const SizedBox(height: 12),
-          stop(Icons.circle, purple, 12, 'Pickup: ${j['pickup_address']}'),
-          // The dotted line from the purple dot down to the orange pin.
-          SizedBox(
-            width: 24,
-            child: Column(children: [
-              for (var i = 0; i < 3; i++)
-                Container(
-                    width: 2,
-                    height: 3,
-                    margin: const EdgeInsets.symmetric(vertical: 1),
-                    color: Colors.black26),
-            ]),
-          ),
-          stop(Icons.location_on, orange, 22, 'Drop-off: ${j['dropoff_address']}'),
-          if (j['recipient_name'] != null) ...[
-            const SizedBox(height: 10),
-            stop(Icons.people_alt_outlined, muted, 20, 'Customer: ${j['recipient_name']}'),
-            if (j['recipient_phone'] != null)
-              Padding(
-                  padding: const EdgeInsets.only(left: 32),
-                  child: Text('${j['recipient_phone']}',
-                      style: const TextStyle(color: muted))),
-          ],
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(
+              child: Text('${j['business_name']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: navy, fontSize: 15, fontWeight: FontWeight.w800)),
+            ),
+            Text(naira(j['fee'] as int),
+                style: const TextStyle(
+                    color: purple, fontSize: 15, fontWeight: FontWeight.w800)),
+          ]),
+          line(Icons.circle, purple, '${j['pickup_address']}'),
+          line(Icons.location_on, orange, '${j['dropoff_address']}'),
+          if (j['recipient_name'] != null)
+            line(Icons.person_outline_rounded, muted,
+                [j['recipient_name'], j['recipient_phone']].whereType<String>().join('  ·  ')),
           if (isNew) ...[
             const SizedBox(height: 10),
             Row(children: [

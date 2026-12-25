@@ -64,9 +64,9 @@ class _CropPageState extends State<CropPage> {
           Matrix4.translationValues((side - width) / 2, (side - height) / 2, 0));
     }
     return Scaffold(
-      backgroundColor: const Color(0xFF12102A),
+      backgroundColor: const Color(0xFF241238),
       appBar: AppBar(
-          backgroundColor: const Color(0xFF12102A),
+          backgroundColor: const Color(0xFF241238),
           foregroundColor: Colors.white,
           title: const Text('Crop photo')),
       body: SafeArea(

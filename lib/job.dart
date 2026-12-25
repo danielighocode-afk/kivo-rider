@@ -9,7 +9,7 @@ final goHome = ValueNotifier<int>(0);
 
 enum JobState {
   completed('Completed', Color(0xFF16A34A)),
-  inProgress('In Progress', Color(0xFF2F80ED)),
+  inProgress('In Progress', Color(0xFF8C5CCC)),
   pending('Pending', Color(0xFFD97706)),
   failed('Failed', Color(0xFFDC2626)),
   cancelled('Cancelled', Color(0xFF6B6880));

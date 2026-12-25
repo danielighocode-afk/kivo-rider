@@ -234,7 +234,7 @@ class _SignUpLayoutState extends State<SignUpLayout> {
                     TextButton(
                         onPressed: widget.onSwitch,
                         child: Text(widget.signIn ? 'Sign Up' : 'Sign In',
-                            style: const TextStyle(color: Color(0xFF5B16B5)))),
+                            style: const TextStyle(color: Color(0xFF5C347C)))),
                   ]),
                 ]),
               ),

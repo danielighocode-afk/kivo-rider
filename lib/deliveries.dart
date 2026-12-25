@@ -81,36 +81,77 @@ class _DeliveriesTabState extends State<DeliveriesTab> {
     return '${day(r.start)} - ${day(r.end)}';
   }
 
-  Widget _tab(String label, JobState? value) => Expanded(
+  Widget _tab(String label, JobState? value) => Padding(
+        padding: const EdgeInsets.only(right: 8),
         child: GestureDetector(
           onTap: () => setState(() => _state = value),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: BoxDecoration(
-                color: _state == value ? purple : Colors.transparent,
-                borderRadius: BorderRadius.circular(24)),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
-                  style: TextStyle(
-                      color: _state == value ? Colors.white : muted,
-                      fontWeight: FontWeight.w700)),
-            ),
+                color: _state == value ? purple : Colors.white,
+                borderRadius: BorderRadius.circular(20)),
+            child: Text(label,
+                style: TextStyle(
+                    color: _state == value ? Colors.white : muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700)),
           ),
         ),
       );
 
-  Widget _date(String label, _When value) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: _when == value,
-          selectedColor: lavender,
-          onSelected: (_) =>
-              value == _When.picked ? _pickDates() : setState(() => _when = value),
+  Widget _dateButton() => PopupMenuButton<_When>(
+        tooltip: 'Filter by date',
+        onSelected: (v) => v == _When.picked ? _pickDates() : setState(() => _when = v),
+        itemBuilder: (_) => [
+          for (final (value, label) in [
+            (_When.any, 'Any date'),
+            (_When.today, 'Today'),
+            (_When.week, 'Last 7 days'),
+            (_When.month, 'This month'),
+            (_When.picked, _rangeLabel),
+          ])
+            CheckedPopupMenuItem(value: value, checked: _when == value, child: Text(label)),
+        ],
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+              color: _when == _When.any ? Colors.white : purple,
+              borderRadius: BorderRadius.circular(16)),
+          child: Icon(Icons.calendar_month_rounded,
+              color: _when == _When.any ? purple : Colors.white),
         ),
       );
+
+  Widget _summary(int done) {
+    final total = widget.jobs.length;
+    final share = total == 0 ? 0.0 : done / total;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: softCard(),
+      child: Row(children: [
+        SizedBox.square(
+          dimension: 64,
+          child: Stack(fit: StackFit.expand, children: [
+            CircularProgressIndicator(
+                value: share, strokeWidth: 7, color: purple, backgroundColor: lavender),
+            Center(
+                child: Text('${(share * 100).round()}%',
+                    style: const TextStyle(color: navy, fontWeight: FontWeight.w800))),
+          ]),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('$done of $total completed',
+                style: const TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.w800)),
+            const Text('All your deliveries', style: TextStyle(color: muted, fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
+  }
 
   void _history() {
     final done = widget.jobs
@@ -139,30 +180,17 @@ class _DeliveriesTabState extends State<DeliveriesTab> {
               Row(children: [
                 const Text('Deliveries',
                     style: TextStyle(color: navy, fontSize: 24, fontWeight: FontWeight.w800)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                          color: lavender, borderRadius: BorderRadius.circular(20)),
-                      child: Text('$completed completed',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: navy, fontSize: 12)),
-                    ),
-                  ),
-                ),
+                const Spacer(),
                 TextButton.icon(
                     onPressed: _history,
                     icon: const Icon(Icons.history_rounded),
                     label: const Text('History')),
               ]),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: softCard(radius: 30),
+              _summary(completed),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
                 child: Row(children: [
                   _tab('All', null),
                   _tab('Completed', JobState.completed),
@@ -171,25 +199,20 @@ class _DeliveriesTabState extends State<DeliveriesTab> {
                 ]),
               ),
               const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(children: [
-                  _date('Any date', _When.any),
-                  _date('Today', _When.today),
-                  _date('Last 7 days', _When.week),
-                  _date('This month', _When.month),
-                  _date(_rangeLabel, _When.picked),
-                ]),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                    hintText: 'Search code, name or address',
-                    prefixIcon: Icon(Icons.search_rounded),
-                    isDense: true),
-              ),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                        hintText: 'Search code, name or address',
+                        prefixIcon: Icon(Icons.search_rounded),
+                        isDense: true),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _dateButton(),
+              ]),
               const SizedBox(height: 14),
               if (widget.jobs.isEmpty)
                 const NoDeliveries()

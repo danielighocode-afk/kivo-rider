@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _purple = Color(0xFF5B21E6);
+const _purple = Color(0xFF8C5CCC);
 SupabaseClient get _db => Supabase.instance.client;
 
 /// Unread message counts by delivery, refreshed while something is showing them.
@@ -69,6 +69,8 @@ class _UnreadBadgeState extends State<UnreadBadge> {
 }
 
 /// The chat between a business and its rider about one delivery.
+const _black = Color(0xFF241F1F);
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -210,7 +212,7 @@ class _ChatScreenState extends State<ChatScreen> {
         style: const TextStyle(color: _purple, fontWeight: FontWeight.w800));
     Widget circle(ImageProvider? image) => CircleAvatar(
           radius: 20,
-          backgroundColor: const Color(0xFFEDE7FF),
+          backgroundColor: const Color(0xFFF1EAFB),
           foregroundImage: image,
           child: initial,
         );
@@ -241,7 +243,7 @@ class _ChatScreenState extends State<ChatScreen> {
         margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
         decoration: BoxDecoration(
-          color: mine ? _purple : widget.card,
+          color: mine ? _black : widget.card,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
@@ -306,6 +308,16 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: widget.background,
         foregroundColor: widget.ink,
         centerTitle: true,
+        leading: Padding(
+          padding: const EdgeInsets.all(8),
+          child: IconButton(
+            tooltip: 'Back',
+            padding: EdgeInsets.zero,
+            style: IconButton.styleFrom(backgroundColor: widget.card),
+            icon: Icon(Icons.arrow_back_rounded, size: 20, color: widget.ink),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+        ),
         title: Column(children: [
           Text('${chat?['name'] ?? 'Chat'}',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: widget.ink)),
@@ -425,7 +437,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 IconButton.filled(
                   tooltip: 'Send',
                   style: IconButton.styleFrom(
-                      backgroundColor: _purple,
+                      backgroundColor: _black,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(48, 48)),
                   onPressed: _sending ? null : _sendTyped,
