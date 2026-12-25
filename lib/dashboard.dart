@@ -107,9 +107,9 @@ class EarningsCard extends StatelessWidget {
           gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF4510C9), Color(0xFF7C3AED), Color(0xFF5B21E6)]),
+              colors: [Color(0xFFF6F2FF), Color(0xFFE7DCFF)]),
           boxShadow: const [
-            BoxShadow(color: Color(0x555B21E6), blurRadius: 18, offset: Offset(0, 8))
+            BoxShadow(color: Color(0x265B21E6), blurRadius: 18, offset: Offset(0, 8))
           ],
         ),
         child: Stack(children: [
@@ -122,17 +122,17 @@ class EarningsCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                const Icon(Icons.account_balance_wallet_rounded, color: Colors.white),
+                const Icon(Icons.account_balance_wallet_rounded, color: purple),
                 const SizedBox(width: 8),
                 const Text("Today's Earnings",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: navy, fontWeight: FontWeight.w700)),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: hidden ? 'Show earnings' : 'Hide earnings',
                   onPressed: onHide,
                   icon: Icon(
                       hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                      color: Colors.white,
+                      color: navy,
                       size: 20),
                 ),
               ]),
@@ -153,7 +153,7 @@ class EarningsCard extends StatelessWidget {
                       builder: (_, v, __) => Text(
                           hidden ? '₦ ••••' : naira(v.roundToDouble()),
                           style: const TextStyle(
-                              color: Colors.white,
+                              color: navy,
                               fontSize: 40,
                               height: 1.1,
                               fontWeight: FontWeight.w800)),
@@ -163,12 +163,12 @@ class EarningsCard extends StatelessWidget {
               ),
               const Spacer(),
               Row(children: [
-                const Icon(Icons.trending_up_rounded, color: Color(0xFF86EFAC), size: 20),
+                const Icon(Icons.trending_up_rounded, color: green, size: 20),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(hidden ? 'Hidden' : compared,
                       maxLines: 2,
-                      style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      style: const TextStyle(color: navy, fontSize: 13)),
                 ),
                 FilledButton(
                   onPressed: onDetails,

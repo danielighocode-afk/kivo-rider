@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'chat.dart';
 import 'compass.dart';
 import 'dashboard.dart' show lavender;
+import 'job.dart';
 import 'location.dart';
 import 'main.dart';
 import 'nav.dart';
@@ -63,6 +64,8 @@ class _TripState extends State<Trip> {
   bool busy = false, ready = false, fittedRider = false;
   int request = 0;
   StreamSubscription<Position>? gps;
+  Timer? watch;
+  bool leaving = false;
 
   static const sheetSize = 0.3;
 
@@ -76,6 +79,7 @@ class _TripState extends State<Trip> {
     super.initState();
     load();
     track();
+    watch = Timer.periodic(const Duration(seconds: 10), (_) => checkFinished());
     sensor = compass().listen((h) {
       // On a moving bike the GPS direction is steadier than the compass.
       if (speed < 3) face(h);
@@ -97,6 +101,7 @@ class _TripState extends State<Trip> {
 
   @override
   void dispose() {
+    watch?.cancel();
     gps?.cancel();
     sensor?.cancel();
     voice.stop();
@@ -154,6 +159,29 @@ class _TripState extends State<Trip> {
         (r['duration'] as num).toDouble(), turns);
   }
 
+  /// Leaves the map for the receipt once the delivery is done.
+  bool finished(Map<String, dynamic> found) {
+    if (stateOf(found) != JobState.completed || leaving) return false;
+    // Wait if the chat or a dialog is on top; the next check tries again.
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    leaving = true;
+    openReceipt(context, found, replace: true);
+    return true;
+  }
+
+  /// The business can also mark a delivery as delivered.
+  Future<void> checkFinished() async {
+    try {
+      final list = await db.rpc('rider_deliveries') as List;
+      final found = list.where((j) => j['id'] == widget.id);
+      if (mounted && found.isNotEmpty) {
+        finished(Map<String, dynamic>.from(found.first as Map));
+      }
+    } catch (_) {
+      // The next check tries again.
+    }
+  }
+
   Future<void> load() async {
     try {
       final list = await db.rpc('rider_deliveries') as List;
@@ -164,6 +192,7 @@ class _TripState extends State<Trip> {
         return;
       }
       setState(() => job = Map<String, dynamic>.from(found.first as Map));
+      if (finished(job!)) return;
       // Use the pins the business set; search the address only if there are none.
       final a = saved('pickup') ?? await locate(job!['pickup_address'] as String);
       final b = saved('dropoff') ?? await locate(job!['dropoff_address'] as String);
@@ -738,10 +767,14 @@ class _OtpState extends State<Otp> {
           params: {'p_id': widget.job['id'], 'p_code': code.text});
       if (!mounted) return;
       if (ok == true) {
-        Navigator.pushReplacement(
+        await openReceipt(
             context,
-            MaterialPageRoute<void>(
-                builder: (_) => Done(fee: widget.job['fee'] as int)));
+            {
+              ...widget.job,
+              'status': 'delivered',
+              'delivered_at': DateTime.now().toUtc().toIso8601String(),
+            },
+            replace: true);
         return;
       }
       toast(context, 'Wrong code. Ask the customer again.');
@@ -773,46 +806,5 @@ class _OtpState extends State<Otp> {
               onPressed: busy ? null : confirm,
               child: const Text('Confirm Delivery')),
         ]),
-      );
-}
-
-class Done extends StatelessWidget {
-  const Done({super.key, required this.fee});
-  final int fee;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child:
-                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('🎉', style: TextStyle(fontSize: 48)),
-              const CircleAvatar(
-                  radius: 56,
-                  backgroundColor: Colors.green,
-                  child: Icon(Icons.check, size: 70, color: Colors.white)),
-              const SizedBox(height: 24),
-              const Text('Delivery Completed!',
-                  style: TextStyle(
-                      color: navy,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800)),
-              const Text('Well done! You delivered the package.'),
-              Card(
-                  margin: const EdgeInsets.symmetric(vertical: 28),
-                  child: ListTile(
-                      leading: const Icon(Icons.account_balance_wallet,
-                          color: purple, size: 40),
-                      title: const Text('Earnings'),
-                      subtitle: Text(naira(fee),
-                          style: const TextStyle(
-                              fontSize: 28, fontWeight: FontWeight.w800)))),
-              FilledButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Back to Home')),
-            ]),
-          ),
-        ),
       );
 }

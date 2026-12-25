@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'avatars.dart';
 import 'chat.dart';
 import 'dashboard.dart';
+import 'deliveries.dart';
+import 'job.dart';
 import 'location.dart';
 import 'main.dart';
 import 'motion.dart';
@@ -12,8 +14,6 @@ import 'profile.dart';
 import 'skeleton.dart';
 import 'earnings.dart';
 import 'trip.dart';
-
-typedef Row_ = Map<String, dynamic>;
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -43,15 +43,22 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    goHome.addListener(showHome);
     load();
     timer = Timer.periodic(const Duration(seconds: 10), (_) => load());
   }
 
   @override
   void dispose() {
+    goHome.removeListener(showHome);
     timer?.cancel();
     gps?.cancel();
     super.dispose();
+  }
+
+  void showHome() {
+    setState(() => tab = 0);
+    load();
   }
 
   /// Sends the position while online or on a delivery, and stops otherwise.
@@ -214,56 +221,121 @@ class _ShellState extends State<Shell> {
         child: child,
       );
 
-  void open(Row_ j) => Navigator.push(context,
-          MaterialPageRoute<void>(builder: (_) => Trip(id: j['id'] as String)))
+  /// A finished delivery shows its receipt; anything else shows the map.
+  void open(Row_ j) => (stateOf(j) == JobState.completed
+          ? openReceipt(context, j)
+          : Navigator.push(context,
+              MaterialPageRoute<void>(builder: (_) => Trip(id: j['id'] as String))))
       .then((_) => load());
 
+  Widget stop(IconData icon, Color color, double size, String text) => Row(children: [
+        SizedBox(width: 24, child: Icon(icon, color: color, size: size)),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: const TextStyle(color: navy, fontSize: 14))),
+      ]);
+
   Widget job(Row_ j) {
+    final state = stateOf(j);
     final isNew = j['rider_stage'] == null && j['status'] == 'pending';
-    return GestureDetector(onTap: () => open(j), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: lavender,
-          foregroundImage:
-              photos[j['id']] == null ? null : NetworkImage(photos[j['id']]!),
-          child: const Icon(Icons.storefront, color: purple, size: 28),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-            child: Text('${j['business_name']}\n${j['code']}',
-                style: const TextStyle(fontWeight: FontWeight.w700))),
-        UnreadBadge(j['id'] as String),
-        Chip(label: Text(naira(j['fee'] as int))),
-      ]),
-      Text('Pickup: ${j['pickup_address']}\nDrop-off: ${j['dropoff_address']}'),
-      if (j['recipient_name'] != null)
-        Text('Customer: ${j['recipient_name']} ${j['recipient_phone'] ?? ''}'),
-      const SizedBox(height: 10),
-      if (isNew)
-        Row(children: [
-          Expanded(
-              child: OutlinedButton(
-                  onPressed: busy
-                      ? null
-                      : () => run('decline_delivery', {'p_id': j['id']}),
-                  child: const Text('Decline'))),
-          const SizedBox(width: 12),
-          Expanded(
-              child: FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          await run('accept_delivery', {'p_id': j['id']});
-                          if (mounted) open(j);
-                        },
-                  child: const Text('Accept'))),
-        ])
-      else
-        Text('Status: ${j['rider_stage'] ?? j['status']}',
-            style: const TextStyle(color: purple)),
-    ])));
+    final picture = photos[j['id']];
+    const shop = Icon(Icons.storefront_rounded, color: purple, size: 28);
+    return GestureDetector(
+        onTap: () => open(j),
+        child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 48,
+                height: 48,
+                color: lavender,
+                child: picture == null
+                    ? shop
+                    : Image.network(picture, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => shop),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${j['business_name']}',
+                    style: const TextStyle(
+                        color: navy, fontSize: 16, fontWeight: FontWeight.w800)),
+                Text('${j['code']}', style: const TextStyle(color: muted)),
+                Text(MaterialLocalizations.of(context).formatMediumDate(dateOf(j)),
+                    style: const TextStyle(color: muted, fontSize: 12)),
+              ]),
+            ),
+            UnreadBadge(j['id'] as String),
+            const SizedBox(width: 6),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                    color: background, borderRadius: BorderRadius.circular(12)),
+                child: Text(naira(j['fee'] as int),
+                    style: const TextStyle(
+                        color: navy, fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: state.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20)),
+                child: Text(state.label,
+                    style: TextStyle(
+                        color: state.color, fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ]),
+          const SizedBox(height: 12),
+          stop(Icons.circle, purple, 12, 'Pickup: ${j['pickup_address']}'),
+          // The dotted line from the purple dot down to the orange pin.
+          SizedBox(
+            width: 24,
+            child: Column(children: [
+              for (var i = 0; i < 3; i++)
+                Container(
+                    width: 2,
+                    height: 3,
+                    margin: const EdgeInsets.symmetric(vertical: 1),
+                    color: Colors.black26),
+            ]),
+          ),
+          stop(Icons.location_on, orange, 22, 'Drop-off: ${j['dropoff_address']}'),
+          if (j['recipient_name'] != null) ...[
+            const SizedBox(height: 10),
+            stop(Icons.people_alt_outlined, muted, 20, 'Customer: ${j['recipient_name']}'),
+            if (j['recipient_phone'] != null)
+              Padding(
+                  padding: const EdgeInsets.only(left: 32),
+                  child: Text('${j['recipient_phone']}',
+                      style: const TextStyle(color: muted))),
+          ],
+          if (isNew) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                  child: OutlinedButton(
+                      onPressed: busy
+                          ? null
+                          : () => run('decline_delivery', {'p_id': j['id']}),
+                      child: const Text('Decline'))),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: FilledButton(
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              await run('accept_delivery', {'p_id': j['id']});
+                              if (mounted) open(j);
+                            },
+                      child: const Text('Accept'))),
+            ]),
+          ],
+        ])));
   }
 
   Widget page(List<Widget> children) => SafeArea(
@@ -397,13 +469,7 @@ class _ShellState extends State<Shell> {
           key: ValueKey(tab),
           child: switch (tab) {
         0 => home(),
-        1 => page([
-            const Text('Deliveries',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            if (jobs.isEmpty) const NoDeliveries(),
-            ...jobs.map(job),
-          ]),
+        1 => DeliveriesTab(jobs: jobs, card: job, onRefresh: load, error: error),
         2 => Earnings(jobs: jobs),
         _ => Profile(
             onTab: (i) => setState(() => tab = i),
@@ -414,20 +480,12 @@ class _ShellState extends State<Shell> {
           },
         ),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: FloatingActionButton(
-          backgroundColor: orange,
-          foregroundColor: Colors.white,
-          shape: const CircleBorder(),
-          onPressed: () => setState(() => tab = 1),
-          child: const Icon(Icons.near_me)),
       bottomNavigationBar: BottomAppBar(
         color: Colors.white,
         padding: EdgeInsets.zero,
         child: Row(children: [
           nav(0, Icons.home, 'Home'),
           nav(1, Icons.local_shipping_outlined, 'Deliveries'),
-          const SizedBox(width: 72),
           nav(2, Icons.account_balance_wallet_outlined, 'Earnings'),
           nav(3, Icons.person_outline, 'Profile'),
         ]),
