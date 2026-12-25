@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'avatars.dart';
+import 'chat.dart';
 import 'dashboard.dart';
 import 'location.dart';
 import 'main.dart';
@@ -21,6 +22,8 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  Map<String, String> photos = {};
+  final signed = <String, String>{};
   int tab = 0;
   Row_? me;
   List<Row_> jobs = [];
@@ -151,6 +154,7 @@ class _ShellState extends State<Shell> {
         error = null;
       });
       unawaited(share());
+      unawaited(loadPhotos());
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -186,6 +190,23 @@ class _ShellState extends State<Shell> {
             at.isBefore(to);
       }).fold(0, (sum, j) => sum + (j['fee'] as int));
 
+  /// Each delivery's business picture. Cards keep the shop icon without one.
+  Future<void> loadPhotos() async {
+    try {
+      final found = <String, String>{};
+      for (final row in await db.rpc('delivery_business_photos') as List) {
+        final path = row['avatar_path'] as String;
+        signed[path] ??= await db.storage
+            .from('business-files')
+            .createSignedUrl(path, 604800);
+        found[row['delivery_id'] as String] = signed[path]!;
+      }
+      if (mounted) setState(() => photos = found);
+    } catch (_) {
+      // The database script has not been run yet, or there is no connection.
+    }
+  }
+
   Widget card(Widget child) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
@@ -201,11 +222,18 @@ class _ShellState extends State<Shell> {
     final isNew = j['rider_stage'] == null && j['status'] == 'pending';
     return GestureDetector(onTap: () => open(j), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Icon(Icons.storefront, color: purple, size: 36),
+        CircleAvatar(
+          radius: 24,
+          backgroundColor: lavender,
+          foregroundImage:
+              photos[j['id']] == null ? null : NetworkImage(photos[j['id']]!),
+          child: const Icon(Icons.storefront, color: purple, size: 28),
+        ),
         const SizedBox(width: 10),
         Expanded(
             child: Text('${j['business_name']}\n${j['code']}',
                 style: const TextStyle(fontWeight: FontWeight.w700))),
+        UnreadBadge(j['id'] as String),
         Chip(label: Text(naira(j['fee'] as int))),
       ]),
       Text('Pickup: ${j['pickup_address']}\nDrop-off: ${j['dropoff_address']}'),

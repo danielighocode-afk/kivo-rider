@@ -7,10 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'chat.dart';
 import 'compass.dart';
+import 'dashboard.dart' show lavender;
 import 'location.dart';
 import 'main.dart';
 import 'nav.dart';
+import 'voice.dart';
 import 'skeleton.dart';
 
 const token =
@@ -51,6 +54,11 @@ class _TripState extends State<Trip> {
   final heading = ValueNotifier<double?>(null);
   StreamSubscription<double>? sensor;
   double speed = 0;
+  double accuracy = 999; // how far off the GPS may be, in metres
+  final voice = Voice();
+
+  /// How close the rider must be before we say they have arrived.
+  static const arrival = 25.0;
   bool follow = false;
   bool busy = false, ready = false, fittedRider = false;
   int request = 0;
@@ -91,6 +99,7 @@ class _TripState extends State<Trip> {
   void dispose() {
     gps?.cancel();
     sensor?.cancel();
+    voice.stop();
     heading.dispose();
     map.dispose();
     super.dispose();
@@ -103,12 +112,14 @@ class _TripState extends State<Trip> {
           .listen((x) {
         if (!mounted) return;
         speed = x.speed;
+        accuracy = x.accuracy;
         if (x.speed >= 3) face(x.heading);
         setState(() {
           me = LatLng(x.latitude, x.longitude);
           if (road != null) along = progressOn(road!.points, me!);
         });
         if (follow) centre();
+        speakGuidance();
         routeRider();
       }, onError: (_) {});
     } catch (_) {}
@@ -169,6 +180,7 @@ class _TripState extends State<Trip> {
         along = null;
         routedAt = null;
         fittedRider = false;
+        voice.reset();
       });
       await routeRider();
     } catch (_) {
@@ -188,10 +200,12 @@ class _TripState extends State<Trip> {
     try {
       final found = await drive(here, end);
       if (!mounted || mine != request || end != target) return;
+      if (road != null) voice.say('reroute $mine', 'Route updated');
       setState(() {
         road = found;
         along = progressOn(found.points, me!);
       });
+      speakGuidance();
       if (!fittedRider) {
         fittedRider = true;
         if (!follow) {
@@ -208,20 +222,67 @@ class _TripState extends State<Trip> {
       ? []
       : [along!.snapped, ...road!.points.sublist(along!.segment + 1)];
 
-  /// The next turn and how far away it is.
-  (String, String)? get nextTurn {
+  /// True only when the rider is really beside the pin.
+  bool get arrived {
+    final here = me, end = target;
+    return here != null &&
+        end != null &&
+        accuracy <= 40 &&
+        metresBetween(here, end) <= arrival;
+  }
+
+  /// The next turn on the road and how far away it is, in metres.
+  ({double far, int at, String text})? get upcoming {
     final r = road, p = along;
-    if (r == null || p == null || !open) return null;
-    for (final turn in r.turns) {
+    if (r == null || p == null) return null;
+    // The last step is "you have arrived", which depends on distance instead.
+    for (var i = 0; i < r.turns.length - 1; i++) {
+      final turn = r.turns[i];
       if (turn.at > p.segment) {
         final far = lengthOf([
           p.snapped,
           ...r.points.sublist(p.segment + 1, turn.at + 1),
         ]);
-        return (distanceText(far), turn.text);
+        return (far: far, at: turn.at, text: turn.text);
       }
     }
     return null;
+  }
+
+  /// What the top banner shows: a distance and an instruction.
+  (String, String)? get nextTurn {
+    final p = along;
+    if (road == null || p == null || !open) return null;
+    final place = toCustomer ? 'customer' : 'pickup';
+    if (arrived) return ('Arrived', 'You have reached your destination');
+    final turn = upcoming;
+    if (turn != null) return (distanceText(turn.far), turn.text);
+    final left = metresBetween(me!, target!);
+    return (
+      distanceText(left),
+      p.left <= arrival ? 'Your destination is nearby' : 'Continue to the $place'
+    );
+  }
+
+  void speakGuidance() {
+    final p = along;
+    // Quiet until the job is accepted, and once it is over.
+    if (road == null || p == null || !open || job?['rider_stage'] == null) return;
+    if (arrived) {
+      voice.say('arrived', 'You have reached your destination');
+      return;
+    }
+    final turn = upcoming;
+    if (turn != null) {
+      if (turn.far <= 40) {
+        voice.say('now ${turn.text}', turn.text);
+      } else if (turn.far <= 250) {
+        final metres = (turn.far / 10).round() * 10;
+        voice.say('soon ${turn.text}', 'In $metres metres, ${turn.text}');
+      }
+    } else if (p.left <= arrival) {
+      voice.say('nearby', 'Your destination is nearby');
+    }
   }
 
   /// The stops still ahead: all three before pickup, then rider and customer.
@@ -326,24 +387,55 @@ class _TripState extends State<Trip> {
   Widget badge(IconData icon) => CircleAvatar(
       backgroundColor: purple, child: Icon(icon, color: Colors.white));
 
-  Widget person(IconData icon, String title, String sub, String? phone) =>
+  Widget person(IconData icon, String title, String sub, String? phone,
+          {Widget? chat}) =>
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: badge(icon),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(sub),
-        trailing: phone == null
-            ? null
-            : IconButton(
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (chat != null) chat,
+          if (phone != null)
+            IconButton(
+                tooltip: 'Call',
                 icon: const Icon(Icons.call, color: purple),
                 onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone))),
+        ]),
       );
+
+  /// Opens the chat with the business, with a count of unread messages.
+  Widget chatButton() => Row(mainAxisSize: MainAxisSize.min, children: [
+        UnreadBadge(widget.id),
+        IconButton(
+          tooltip: 'Message the business',
+          icon: const Icon(Icons.chat_bubble_rounded, color: purple),
+          onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) => ChatScreen(
+                        deliveryId: widget.id,
+                        quickReplies: const [
+                          "I'm on my way",
+                          "I'm at the pickup",
+                          "I've picked it up",
+                          "I'm outside",
+                        ],
+                        package: const Icon(Icons.inventory_2_rounded,
+                            color: purple, size: 36),
+                        background: lavender,
+                        card: Colors.white,
+                        ink: navy,
+                        muted: Colors.black54,
+                      ))),
+        ),
+      ]);
 
   IconData turnIcon(String? text) {
     final t = (text ?? '').toLowerCase();
     if (t.contains('u-turn')) return Icons.u_turn_left;
     if (t.contains('roundabout')) return Icons.roundabout_right;
-    if (t.contains('arrive') || t.contains('destination')) return Icons.place;
+    if (t.contains('reached') || t.contains('destination')) return Icons.place;
     if (t.contains('left')) return Icons.turn_left;
     if (t.contains('right')) return Icons.turn_right;
     return t.isEmpty ? Icons.navigation : Icons.straight;
@@ -488,6 +580,12 @@ class _TripState extends State<Trip> {
           right: 14,
           bottom: height * sheetSize + 28,
           child: Column(children: [
+            round(
+                voice.muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                voice.muted ? 'Turn voice on' : 'Mute voice', () {
+              setState(() => voice.muted = !voice.muted);
+              if (voice.muted) voice.stop();
+            }),
             round(Icons.explore_outlined, 'Point north', north),
             round(Icons.route_rounded, 'Show whole route', showRoute),
             round(Icons.my_location_rounded, 'Follow me', locateMe),
@@ -548,7 +646,8 @@ class _TripState extends State<Trip> {
                   child: Text('$button  →'),
                 ),
               person(Icons.storefront, '${j['business_name']}',
-                  '${j['pickup_address']}', j['business_phone'] as String?),
+                  '${j['pickup_address']}', j['business_phone'] as String?,
+                  chat: stage == null ? null : chatButton()),
               person(
                   Icons.person,
                   '${j['recipient_name'] ?? 'Customer (shown after accepting)'}',

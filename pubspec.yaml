@@ -1,7 +1,7 @@
 name: kivo_rider
 description: KIVO Rider - ride, deliver, earn.
 publish_to: none
-version: 0.10.0+12
+version: 0.14.0+16
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -17,6 +17,7 @@ dependencies:
   http: ^1.2.0
   geolocator: ^14.0.2
   sensors_plus: ^6.1.1
+  flutter_tts: ^4.2.0
 
 flutter:
   uses-material-design: true

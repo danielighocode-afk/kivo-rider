@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth.dart';
+import 'google.dart';
 import 'home.dart';
 import 'motion.dart';
 
@@ -54,6 +55,9 @@ String naira(num amount) {
 void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
     .showSnackBar(SnackBar(content: Text(text)));
 
+Widget riderGate() =>
+    const AccountGate(role: 'rider', home: Shell(), welcome: Welcome());
+
 class Splash extends StatefulWidget {
   const Splash({super.key});
   @override
@@ -71,7 +75,7 @@ class _SplashState extends State<Splash> {
           MaterialPageRoute<void>(
               builder: (_) => db.auth.currentSession == null
                   ? const Welcome()
-                  : const Shell()));
+                  : riderGate()));
     });
   }
 

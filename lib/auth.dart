@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'google.dart';
 import 'main.dart';
-import 'home.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.signUp});
@@ -44,7 +44,7 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute<void>(builder: (_) => const Shell()),
+            MaterialPageRoute<void>(builder: (_) => riderGate()),
             (_) => false);
       }
     } on AuthException catch (e) {
@@ -106,6 +106,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       : widget.signUp
                           ? 'Create account  →'
                           : 'Sign In  →')),
+              const GoogleButton(
+                  redirect: 'com.kivo.rider://login-callback', next: riderGate),
               TextButton(
                   onPressed: () => Navigator.pushReplacement(
                       context,
