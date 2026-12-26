@@ -167,28 +167,31 @@ class _SignUpLayoutState extends State<SignUpLayout> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final artHeight = (size.height * (open ? 0.24 : 0.46)).clamp(150.0, 440.0);
     return Scaffold(
       backgroundColor: lilac,
       body: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: box.maxHeight),
-            child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              SafeArea(
-                bottom: false,
-                child: Stack(children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    height: artHeight,
-                    width: double.infinity,
-                    child: Image.asset(widget.art,
-                        fit: BoxFit.contain, alignment: Alignment.bottomCenter),
+            // The picture takes whatever room the card leaves, so it sits
+            // lower and larger when the card is short.
+            child: IntrinsicHeight(
+              child: Column(children: [
+                Expanded(
+                  child: SafeArea(
+                    bottom: false,
+                    child: SizedBox(
+                      height: 150,
+                      child: Stack(fit: StackFit.expand, children: [
+                        Image.asset(widget.art,
+                            fit: BoxFit.contain, alignment: Alignment.bottomCenter),
+                        if (Navigator.canPop(context))
+                          const Align(
+                              alignment: Alignment.topLeft, child: BackButton(color: ink)),
+                      ]),
+                    ),
                   ),
-                  if (Navigator.canPop(context)) const BackButton(color: ink),
-                ]),
-              ),
+                ),
               Container(
                 width: double.infinity,
                 padding: EdgeInsets.fromLTRB(
@@ -238,7 +241,8 @@ class _SignUpLayoutState extends State<SignUpLayout> {
                   ]),
                 ]),
               ),
-            ]),
+              ]),
+            ),
           ),
         ),
       ),
