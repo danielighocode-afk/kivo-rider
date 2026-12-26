@@ -90,6 +90,16 @@ class _VehiclePageState extends State<VehiclePage> {
       ]);
 }
 
+/// What a rider uploads before they can be verified.
+const riderDocuments = [
+  ('government_id', 'Government ID', Icons.badge_outlined),
+  ('rider_licence', "Rider's licence", Icons.credit_card_outlined),
+  ('rider_permit', "Edo rider's permit", Icons.assignment_outlined),
+  ('vehicle_papers', 'Vehicle papers', Icons.two_wheeler_rounded),
+];
+
+bool hasAllDocuments(Set<String> files) => riderDocuments.every((d) => files.contains(d.$1));
+
 class DocumentsPage extends StatefulWidget {
   const DocumentsPage({super.key});
   @override
@@ -99,6 +109,7 @@ class DocumentsPage extends StatefulWidget {
 class _DocumentsPageState extends State<DocumentsPage> {
   Set<String> files = {};
   String status = 'unverified';
+  String? note;
   bool loaded = false;
 
   @override
@@ -114,6 +125,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
       if (!mounted) return;
       setState(() {
         status = row['verification_status'] as String;
+        note = row['verification_note'] as String?;
         files = list.map((f) => f.name).toSet();
         loaded = true;
       });
@@ -125,22 +137,71 @@ class _DocumentsPageState extends State<DocumentsPage> {
   /// Documents cannot change while waiting for approval or once approved.
   bool get locked => !loaded || status == 'pending' || status == 'verified';
 
-  Widget _document(String file, String label) {
+  Widget _summary() {
+    final done = riderDocuments.where((d) => files.contains(d.$1)).length;
+    final verified = status == 'verified';
+    final share = verified ? 1.0 : done / riderDocuments.length;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: softCard(),
+      child: Row(children: [
+        SizedBox.square(
+          dimension: 64,
+          child: Stack(fit: StackFit.expand, children: [
+            CircularProgressIndicator(
+                value: share, strokeWidth: 7, color: purple, backgroundColor: lavender),
+            Center(
+                child: Text(verified ? '✓' : '$done/${riderDocuments.length}',
+                    style: const TextStyle(color: navy, fontWeight: FontWeight.w800))),
+          ]),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                switch (status) {
+                  'verified' => 'You are verified',
+                  'pending' => 'Waiting for approval',
+                  'rejected' => 'Not approved yet',
+                  _ => 'Get verified',
+                },
+                style: const TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(
+                switch (status) {
+                  'verified' => 'You can take independent requests.',
+                  'pending' => 'We are checking your documents.',
+                  'rejected' => note ?? 'Upload clear photos again, then resubmit.',
+                  _ => 'Upload all four documents, then submit.',
+                },
+                style: const TextStyle(color: muted, fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _document(String file, String label, IconData icon) {
     final done = files.contains(file);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: softCard(),
       child: Material(
-        color: Colors.transparent,
+        type: MaterialType.transparency,
         child: ListTile(
-          leading: Icon(done ? Icons.check_circle : Icons.upload_file_rounded,
-              color: done ? green : orange, size: 30),
-          title: Text(label),
+          leading: Icon(icon, color: navy, size: 28),
+          title: Text(label,
+              style: const TextStyle(color: navy, fontWeight: FontWeight.w800)),
           subtitle: Text(done
               ? 'Uploaded'
               : locked
                   ? 'Not uploaded'
                   : 'Tap to upload a clear photo'),
+          trailing: done
+              ? const Icon(Icons.check_circle, color: green)
+              : locked
+                  ? null
+                  : const Icon(Icons.upload_rounded, color: navy),
           onTap: locked
               ? null
               : () async {
@@ -154,22 +215,11 @@ class _DocumentsPageState extends State<DocumentsPage> {
   @override
   Widget build(BuildContext context) => _page('Documents', [
         if (!loaded) const Skeleton(height: 6),
-        Text(
-            switch (status) {
-              'verified' => 'You are a verified rider.',
-              'pending' => 'Your documents are waiting for approval.',
-              'rejected' => 'Upload clear photos again, then resubmit.',
-              _ => 'Upload both documents, then submit them for approval.',
-            },
-            style: const TextStyle(color: muted)),
-        const SizedBox(height: 16),
-        _document('government_id', 'Government ID'),
-        _document('vehicle_papers', 'Vehicle papers'),
+        _summary(),
+        for (final (file, label, icon) in riderDocuments) _document(file, label, icon),
         if (status == 'unverified' || status == 'rejected')
           FilledButton(
-              onPressed: loaded &&
-                      files.contains('government_id') &&
-                      files.contains('vehicle_papers')
+              onPressed: loaded && hasAllDocuments(files)
                   ? () async {
                       await save(context, () => db.rpc('submit_for_verification'),
                           'Sent for approval');
@@ -225,7 +275,7 @@ class HelpPage extends StatelessWidget {
         const ListTile(
             leading: Icon(Icons.verified_user_rounded, color: purple),
             title: Text('Getting verified'),
-            subtitle: Text('Profile > Documents: upload both, then submit for approval.')),
+            subtitle: Text('Profile > Documents: upload all four, then submit for approval.')),
         const ListTile(
             leading: Icon(Icons.location_on_rounded, color: purple),
             title: Text('Businesses cannot see you?'),

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'avatars.dart';
@@ -213,6 +214,22 @@ class _ProfileState extends State<Profile> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: navy, fontSize: 24, fontWeight: FontWeight.w800)),
           const Text('Delivery Partner', style: TextStyle(color: navy)),
+          if (row['kivo_id'] != null)
+            InkWell(
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: '${row['kivo_id']}'));
+                if (mounted) toast(context, 'KIVO ID copied');
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('ID: ${row['kivo_id']}',
+                      style: const TextStyle(color: navy, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.copy_rounded, size: 16, color: navy),
+                ]),
+              ),
+            ),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -247,7 +264,7 @@ class _ProfileState extends State<Profile> {
     final steps = [
       ('Personal Info', filled('name') && filled('phone') && row['phone'] != 'Not given'),
       ('Vehicle Info', filled('vehicle_type') && filled('vehicle_plate')),
-      ('Documents', files.contains('government_id') && files.contains('vehicle_papers')),
+      ('Documents', status == 'verified' || hasAllDocuments(files)),
       ('Verification', status == 'verified'),
     ];
     final done = steps.where((s) => s.$2).length;

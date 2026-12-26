@@ -11,6 +11,7 @@ import 'location.dart';
 import 'main.dart';
 import 'motion.dart';
 import 'profile.dart';
+import 'profile_pages.dart' show DocumentsPage;
 import 'skeleton.dart';
 import 'earnings.dart';
 import 'trip.dart';
@@ -39,6 +40,9 @@ class _ShellState extends State<Shell> {
   DateTime? sentAt;
   bool starting = false;
   bool locationBlocked = false;
+  List<Row_> invites = [];
+  double average = 0;
+  int ratings = 0;
 
   @override
   void initState() {
@@ -131,6 +135,14 @@ class _ShellState extends State<Shell> {
           photo = await db.storage.from('rider-files').createSignedUrl(path, 60 * 60 * 24 * 7);
         }
         list = List<Row_>.from(await db.rpc('rider_deliveries') as List);
+        // Extras: the rest of the screen still loads if these cannot.
+        try {
+          invites = List<Row_>.from(await db.rpc('my_invites') as List);
+          final r = (await db.rpc('rider_rating',
+              params: {'p_user': db.auth.currentUser!.id}) as List).first as Map;
+          average = (r['average'] as num?)?.toDouble() ?? 0;
+          ratings = r['total'] as int;
+        } catch (_) {}
         final sessions = await db.from('rider_sessions').select().or(
             'ended_at.is.null,ended_at.gte.${midnight.toUtc().toIso8601String()}');
         for (final s in sessions) {
@@ -352,6 +364,62 @@ class _ShellState extends State<Shell> {
       ? '${online.inMinutes} mins'
       : '${(online.inMinutes / 60).toStringAsFixed(1)} hrs';
 
+  Widget inviteCard(Row_ i) {
+    Future<void> answer(bool accept) async {
+      await run('answer_invite', {'p_business': i['business_id'], 'p_accept': accept});
+      if (mounted) load();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: softCard(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${i['name']} wants to add you as their rider',
+            style: const TextStyle(color: navy, fontWeight: FontWeight.w800)),
+        const Text('They will see your phone number if you accept.',
+            style: TextStyle(color: muted, fontSize: 12)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+              child: OutlinedButton(
+                  onPressed: busy ? null : () => answer(false), child: const Text('Decline'))),
+          const SizedBox(width: 10),
+          Expanded(
+              child: FilledButton(
+                  onPressed: busy ? null : () => answer(true), child: const Text('Accept'))),
+        ]),
+      ]),
+    );
+  }
+
+  Widget verifyCard(String status) => Container(
+        decoration: softCard(),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            leading: const Icon(Icons.verified_user_outlined, color: navy, size: 28),
+            title: Text(
+                switch (status) {
+                  'pending' => 'Documents under review',
+                  'rejected' => 'Documents not approved',
+                  _ => 'Get verified',
+                },
+                style: const TextStyle(color: navy, fontWeight: FontWeight.w800)),
+            subtitle: Text(switch (status) {
+              'pending' => 'We will update you here.',
+              'rejected' => 'Tap to see why and upload again.',
+              _ => 'Upload your documents to get independent requests.',
+            }),
+            trailing: const Icon(Icons.chevron_right_rounded, color: navy),
+            onTap: () async {
+              await Navigator.push<void>(
+                  context, MaterialPageRoute<void>(builder: (_) => const DocumentsPage()));
+              if (mounted) load();
+            },
+          ),
+        ),
+      );
+
   Widget home() {
     final tomorrow = DateTime(midnight.year, midnight.month, midnight.day + 1);
     final yesterday = DateTime(midnight.year, midnight.month, midnight.day - 1);
@@ -389,9 +457,18 @@ class _ShellState extends State<Shell> {
         StatTile(
             icon: Icons.schedule_rounded, color: blue, value: onlineTime, label: 'Online'),
         const SizedBox(width: 10),
-        const StatTile(
-            icon: Icons.star_rounded, color: Color(0xFFF59E0B), value: 'Not Rated', label: 'Yet'),
+        StatTile(
+            icon: Icons.star_rounded,
+            color: const Color(0xFFF59E0B),
+            value: ratings == 0 ? 'Not Rated' : average.toStringAsFixed(1),
+            label: ratings == 0 ? 'Yet' : '$ratings ${ratings == 1 ? 'rating' : 'ratings'}'),
       ]),
+      for (final i in invites) ...[const SizedBox(height: 14), inviteCard(i)],
+      // Unverified riders only get requests from businesses that hired them.
+      if (me != null && me!['verification_status'] != 'verified') ...[
+        const SizedBox(height: 14),
+        verifyCard('${me!['verification_status']}'),
+      ],
       const SizedBox(height: 14),
       OnlineCard(
           online: isOnline,
