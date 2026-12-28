@@ -14,6 +14,7 @@ import 'job.dart';
 import 'location.dart';
 import 'main.dart';
 import 'nav.dart';
+import 'sdk_map.dart';
 import 'voice.dart';
 import 'skeleton.dart';
 
@@ -326,8 +327,11 @@ class _TripState extends State<Trip> {
       padding: EdgeInsets.fromLTRB(
           50, 190, 70, MediaQuery.sizeOf(context).height * sheetSize + 30));
 
+  int overview = 0;
+
   void showRoute() {
     follow = false;
+    if (mounted) setState(() => overview++);
     if (mounted && ready && ahead.length > 1) map.fitCamera(fit());
   }
 
@@ -345,7 +349,7 @@ class _TripState extends State<Trip> {
       toast(context, 'Waiting for your location. Check that it is turned on.');
       return;
     }
-    follow = true;
+    setState(() => follow = true);
     if (ready && heading.value != null) map.rotate(-heading.value!);
     centre();
   }
@@ -475,6 +479,25 @@ class _TripState extends State<Trip> {
       return const Center(
           child: Icon(Icons.map_outlined, size: 80, color: purple));
     }
+    return SdkMap(
+      token: token,
+      delivery: delivery,
+      leg: leg,
+      from: toCustomer ? null : from,
+      to: to!,
+      me: me,
+      heading: heading,
+      follow: follow,
+      overview: overview,
+      bottom: MediaQuery.sizeOf(context).height * sheetSize,
+      onUserMove: () {
+        if (follow) setState(() => follow = false);
+      },
+    );
+  }
+
+  /// The old tile map, unused in this test build.
+  Widget tileMapView() {
     return FlutterMap(
       mapController: map,
       options: MapOptions(
@@ -488,53 +511,42 @@ class _TripState extends State<Trip> {
       children: [
         TileLayer(
             urlTemplate:
-                'https://api.mapbox.com/styles/v1/mapbox/light-v11/tiles/256/{z}/{x}/{y}@2x?access_token=$token',
+                'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=$token',
             userAgentPackageName: 'com.kivo.kivo_rider'),
         PolylineLayer(polylines: [
           if (leg.isEmpty || !toCustomer)
             Polyline(
                 points: delivery,
-                strokeWidth: 8,
-                color: leg.isEmpty ? purple : const Color(0xFFCBB3EC),
-                borderStrokeWidth: 3,
-                borderColor: Colors.white),
+                strokeWidth: 6,
+                color: leg.isEmpty ? purple : purple.withValues(alpha: 0.4)),
           if (leg.isNotEmpty)
             Polyline(
                 points: leg,
-                strokeWidth: 8,
+                strokeWidth: 6,
                 color: purple,
-                borderStrokeWidth: 3,
+                borderStrokeWidth: 2,
                 borderColor: Colors.white),
         ]),
         MarkerLayer(markers: [
           if (!toCustomer) pin(from!, 'Pickup', navy),
           pin(to!, 'Drop-off', purple),
+          if (me != null)
+            Marker(
+                point: me!,
+                width: 120,
+                height: 120,
+                child: ValueListenableBuilder<double?>(
+                  valueListenable: heading,
+                  builder: (_, h, __) => h == null
+                      ? CustomPaint(painter: MeDot(null))
+                      : TweenAnimationBuilder<double>(
+                          tween: Tween(end: h),
+                          duration: const Duration(milliseconds: 120),
+                          builder: (_, angle, __) =>
+                              CustomPaint(painter: MeDot(angle)),
+                        ),
+                )),
         ]),
-        // The rider glides between GPS readings and turns with the phone.
-        if (me != null)
-          Gliding(
-              point: me!,
-              builder: (point) => MarkerLayer(markers: [
-                Marker(
-                  point: point,
-                  width: 52,
-                  height: 52,
-                  child: ValueListenableBuilder<double?>(
-                    valueListenable: heading,
-                    builder: (_, h, __) => Container(
-                      decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 8)]),
-                      child: Transform.rotate(
-                        angle: (h ?? 0) * 3.14159265 / 180,
-                        child: const Icon(Icons.navigation_rounded, color: purple, size: 32),
-                      ),
-                    ),
-                  ),
-                ),
-              ]),
-            ),
       ],
     );
   }
@@ -818,45 +830,4 @@ class _OtpState extends State<Otp> {
               child: const Text('Confirm Delivery')),
         ]),
       );
-}
-
-/// Moves smoothly from the last position to the new one.
-class Gliding extends StatefulWidget {
-  const Gliding({super.key, required this.point, required this.builder});
-
-  final LatLng point;
-  final Widget Function(LatLng) builder;
-
-  @override
-  State<Gliding> createState() => _GlidingState();
-}
-
-class _GlidingState extends State<Gliding> with SingleTickerProviderStateMixin {
-  late final AnimationController _move =
-      AnimationController(vsync: this, duration: const Duration(seconds: 1), value: 1);
-  late LatLng _from = widget.point, _to = widget.point;
-
-  LatLng get _now => LatLng(
-      _from.latitude + (_to.latitude - _from.latitude) * _move.value,
-      _from.longitude + (_to.longitude - _from.longitude) * _move.value);
-
-  @override
-  void didUpdateWidget(Gliding old) {
-    super.didUpdateWidget(old);
-    if (widget.point != _to) {
-      _from = _now;
-      _to = widget.point;
-      _move.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _move.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      AnimatedBuilder(animation: _move, builder: (_, __) => widget.builder(_now));
 }
