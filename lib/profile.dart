@@ -10,14 +10,16 @@ import 'main.dart';
 import 'motion.dart';
 import 'profile_pages.dart';
 import 'skeleton.dart';
+import 'verify.dart';
 
 String get uid => db.auth.currentUser!.id;
 
 /// Lets the rider choose a picture and saves it. True if something was uploaded.
-Future<bool> pickAndUpload(BuildContext context, String file) async {
+Future<bool> pickAndUpload(BuildContext context, String file,
+    [ImageSource source = ImageSource.gallery]) async {
   try {
     final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
+        .pickImage(source: source, maxWidth: 1600, imageQuality: 80);
     if (picked == null) return false;
     var bytes = await picked.readAsBytes();
     var type = picked.mimeType ?? 'image/jpeg';
@@ -183,7 +185,7 @@ class _ProfileState extends State<Profile> {
       'rejected' => ('Not Approved', const Color(0xFFB4361A), const Color(0xFFFDE7E2)),
       _ => ('Account Not Verified', const Color(0xFF9A5B00), const Color(0xFFFFF1D6)),
     };
-    return Row(children: [
+    return Column(children: [
       GestureDetector(
         onTap: _changePhoto,
         child: Stack(children: [
@@ -206,30 +208,13 @@ class _ProfileState extends State<Profile> {
           ),
         ]),
       ),
-      const SizedBox(width: 16),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 10),
           Text('${row['name']}',
               maxLines: 2,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: navy, fontSize: 24, fontWeight: FontWeight.w800)),
           const Text('Delivery Partner', style: TextStyle(color: navy)),
-          if (row['kivo_id'] != null)
-            InkWell(
-              onTap: () async {
-                await Clipboard.setData(ClipboardData(text: '${row['kivo_id']}'));
-                if (mounted) toast(context, 'KIVO ID copied');
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('ID: ${row['kivo_id']}',
-                      style: const TextStyle(color: navy, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.copy_rounded, size: 16, color: navy),
-                ]),
-              ),
-            ),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -248,16 +233,73 @@ class _ProfileState extends State<Profile> {
           if (status == 'unverified' || status == 'rejected') ...[
             const SizedBox(height: 8),
             FilledButton(
-              onPressed: () => _open(const DocumentsPage()),
+              onPressed: () => _open(const VerifyPage()),
               style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(42), shape: const StadiumBorder()),
               child: const FittedBox(child: Text('Complete Verification  →')),
             ),
           ],
-        ]),
-      ),
     ]);
   }
+
+  Widget _details(Map<String, dynamic> row) {
+    Widget line(IconData icon, String label, String value, VoidCallback onTap) => ListTile(
+          leading: Icon(icon, color: navy),
+          title: Text(label, style: const TextStyle(color: muted, fontSize: 12)),
+          subtitle: Text(value, style: const TextStyle(color: navy, fontSize: 15)),
+          trailing: const Icon(Icons.chevron_right_rounded, color: muted),
+          onTap: onTap,
+        );
+    return Container(
+      decoration: softCard(),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: [
+          line(Icons.call_outlined, 'Phone', '${row['phone']}',
+              () => _open(const SettingsPage())),
+          line(Icons.mail_outline_rounded, 'Email', db.auth.currentUser?.email ?? '', () {}),
+          if (row['kivo_id'] != null)
+            line(Icons.badge_outlined, 'KIVO ID (tap to copy)', '${row['kivo_id']}', () async {
+              await Clipboard.setData(ClipboardData(text: '${row['kivo_id']}'));
+              if (mounted) toast(context, 'KIVO ID copied');
+            }),
+        ]),
+      ),
+    );
+  }
+
+  Widget _documents() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(2, 18, 0, 8),
+          child: Text('My documents',
+              style: TextStyle(color: navy, fontWeight: FontWeight.w800)),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (file, label, icon) in riderDocuments)
+              GestureDetector(
+                onTap: () => _open(const VerifyPage()),
+                child: Container(
+                  width: 122,
+                  margin: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: softCard(),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(icon, color: navy),
+                    const SizedBox(height: 16),
+                    Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: navy, fontSize: 12)),
+                    Text(files.contains(file) ? 'Uploaded' : 'Missing',
+                        style: const TextStyle(color: muted, fontSize: 11)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ]);
 
   Widget _progress(Map<String, dynamic> row, String status) {
     bool filled(String key) => (row[key] as String? ?? '').trim().isNotEmpty;
@@ -360,9 +402,7 @@ class _ProfileState extends State<Profile> {
                 for (var i = 0; i < rows.length; i++) ...[
                   if (i > 0) const Divider(height: 1, color: lavender),
                   ListTile(
-                    leading: CircleAvatar(
-                        backgroundColor: rows[i].$5.withValues(alpha: 0.13),
-                        child: Icon(rows[i].$1, color: rows[i].$5)),
+                    leading: Icon(rows[i].$1, color: navy),
                     title: Text(rows[i].$2,
                         style: const TextStyle(color: navy, fontWeight: FontWeight.w700)),
                     subtitle: Text(rows[i].$3,
@@ -393,7 +433,7 @@ class _ProfileState extends State<Profile> {
         actions: [
           IconButton(
               tooltip: 'Settings',
-              icon: const Icon(Icons.settings_rounded, color: purple, size: 30),
+              icon: const Icon(Icons.settings_outlined, color: navy, size: 26),
               onPressed: () => _open(const SettingsPage())),
         ],
       ),
@@ -418,7 +458,12 @@ class _ProfileState extends State<Profile> {
                       style: const TextStyle(color: Color(0xFFB4361A))),
                 ],
                 const SizedBox(height: 16),
-                Appear(order: 1, child: _progress(row, status)),
+                Appear(order: 1, child: _details(row)),
+                _documents(),
+                if (status != 'verified') ...[
+                  const SizedBox(height: 16),
+                  _progress(row, status),
+                ],
                 Appear(
                   order: 2,
                   child: _group('DELIVERY ACCOUNT', [
@@ -435,7 +480,7 @@ class _ProfileState extends State<Profile> {
                     (Icons.two_wheeler_rounded, 'Vehicle Information', 'Add your vehicle details',
                         () => _open(const VehiclePage()), blue),
                     (Icons.description_rounded, 'Documents', 'Upload required documents',
-                        () => _open(const DocumentsPage()), orange),
+                        () => _open(const VerifyPage()), orange),
                   ]),
                 ),
                 Appear(

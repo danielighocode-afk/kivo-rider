@@ -11,7 +11,7 @@ import 'location.dart';
 import 'main.dart';
 import 'motion.dart';
 import 'profile.dart';
-import 'profile_pages.dart' show DocumentsPage;
+import 'verify.dart';
 import 'skeleton.dart';
 import 'earnings.dart';
 import 'trip.dart';
@@ -41,6 +41,7 @@ class _ShellState extends State<Shell> {
   bool starting = false;
   bool locationBlocked = false;
   List<Row_> invites = [];
+  List<Row_> priceJobs = [];
   double average = 0;
   int ratings = 0;
 
@@ -138,6 +139,7 @@ class _ShellState extends State<Shell> {
         // Extras: the rest of the screen still loads if these cannot.
         try {
           invites = List<Row_>.from(await db.rpc('my_invites') as List);
+          priceJobs = List<Row_>.from(await db.rpc('price_jobs') as List);
           final r = (await db.rpc('rider_rating',
               params: {'p_user': db.auth.currentUser!.id}) as List).first as Map;
           average = (r['average'] as num?)?.toDouble() ?? 0;
@@ -364,6 +366,43 @@ class _ShellState extends State<Shell> {
       ? '${online.inMinutes} mins'
       : '${(online.inMinutes / 60).toStringAsFixed(1)} hrs';
 
+  /// A business's price: take it, ask for a bit more, or pass.
+  Widget offerCard(Row_ j) {
+    final price = j['price'] as int;
+    final mine = j['mine'] as int?;
+    Future<void> offer(int? amount) async {
+      await run('offer_price', {'p_delivery': j['delivery_id'], 'p_price': amount});
+      if (mounted) load();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: softCard(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(naira(price),
+            style: const TextStyle(color: navy, fontSize: 26, fontWeight: FontWeight.w800)),
+        Text('${j['business']}\n${j['pickup']} → ${j['dropoff']}',
+            style: const TextStyle(color: navy)),
+        const SizedBox(height: 10),
+        if (mine != null)
+          Text('You offered ${naira(mine)}. Waiting for the business.',
+              style: const TextStyle(color: muted))
+        else ...[
+          FilledButton(
+              onPressed: busy ? null : () => offer(price),
+              child: Text('Accept ${naira(price)}')),
+          Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+            for (final extra in const [200, 500, 1000])
+              OutlinedButton(
+                  onPressed: busy ? null : () => offer(price + extra),
+                  child: Text(naira(price + extra))),
+          ]),
+          TextButton(onPressed: busy ? null : () => offer(null), child: const Text('Decline')),
+        ],
+      ]),
+    );
+  }
+
   Widget inviteCard(Row_ i) {
     Future<void> answer(bool accept) async {
       await run('answer_invite', {'p_business': i['business_id'], 'p_accept': accept});
@@ -413,7 +452,7 @@ class _ShellState extends State<Shell> {
             trailing: const Icon(Icons.chevron_right_rounded, color: navy),
             onTap: () async {
               await Navigator.push<void>(
-                  context, MaterialPageRoute<void>(builder: (_) => const DocumentsPage()));
+                  context, MaterialPageRoute<void>(builder: (_) => const VerifyPage()));
               if (mounted) load();
             },
           ),
@@ -463,6 +502,7 @@ class _ShellState extends State<Shell> {
             value: ratings == 0 ? 'Not Rated' : average.toStringAsFixed(1),
             label: ratings == 0 ? 'Yet' : '$ratings ${ratings == 1 ? 'rating' : 'ratings'}'),
       ]),
+      for (final j in priceJobs) ...[const SizedBox(height: 14), offerCard(j)],
       for (final i in invites) ...[const SizedBox(height: 14), inviteCard(i)],
       // Unverified riders only get requests from businesses that hired them.
       if (me != null && me!['verification_status'] != 'verified') ...[
