@@ -45,6 +45,7 @@ class Trip extends StatefulWidget {
 class _TripState extends State<Trip> {
   final map = MapController();
   Map<String, dynamic>? job;
+  String? businessPhoto;
   LatLng? from, to; // pickup and drop-off
   List<LatLng> delivery = []; // pickup to customer
   Road? road; // rider to the next stop
@@ -78,6 +79,7 @@ class _TripState extends State<Trip> {
   void initState() {
     super.initState();
     load();
+    loadPhoto();
     track();
     watch = Timer.periodic(const Duration(seconds: 10), (_) => checkFinished());
     sensor = compass().listen((h) {
@@ -127,6 +129,19 @@ class _TripState extends State<Trip> {
         speakGuidance();
         routeRider();
       }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  /// The business's profile picture; the shop icon stays without one.
+  Future<void> loadPhoto() async {
+    try {
+      for (final row in await db.rpc('delivery_business_photos') as List) {
+        if (row['delivery_id'] != widget.id) continue;
+        final url = await db.storage
+            .from('business-files')
+            .createSignedUrl(row['avatar_path'] as String, 86400);
+        if (mounted) setState(() => businessPhoto = url);
+      }
     } catch (_) {}
   }
 
@@ -413,14 +428,11 @@ class _TripState extends State<Trip> {
         ),
       );
 
-  Widget badge(IconData icon) => CircleAvatar(
-      backgroundColor: purple, child: Icon(icon, color: Colors.white));
-
-  Widget person(IconData icon, String title, String sub, String? phone,
+  Widget person(Widget leading, String title, String sub, String? phone,
           {Widget? chat}) =>
       ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: badge(icon),
+        leading: leading,
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(sub),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -674,11 +686,19 @@ class _TripState extends State<Trip> {
                         },
                   child: Text('$button  →'),
                 ),
-              person(Icons.storefront, '${j['business_name']}',
+              person(
+                  CircleAvatar(
+                      backgroundColor: const Color(0xFFE3E4E5),
+                      foregroundImage:
+                          businessPhoto == null ? null : NetworkImage(businessPhoto!),
+                      child: const Icon(Icons.storefront, color: Color(0xFF8E8F93))),
+                  '${j['business_name']}',
                   '${j['pickup_address']}', j['business_phone'] as String?,
                   chat: stage == null ? null : chatButton()),
               person(
-                  Icons.person,
+                  const CircleAvatar(
+                      backgroundColor: Color(0xFFE3E4E5),
+                      child: Icon(Icons.person, color: Color(0xFF8E8F93), size: 28)),
                   '${j['recipient_name'] ?? 'Customer (shown after accepting)'}',
                   '${j['dropoff_address']}',
                   j['recipient_phone'] as String?),

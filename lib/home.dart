@@ -10,6 +10,7 @@ import 'job.dart';
 import 'location.dart';
 import 'main.dart';
 import 'motion.dart';
+import 'offer.dart';
 import 'profile.dart';
 import 'verify.dart';
 import 'skeleton.dart';
@@ -42,6 +43,7 @@ class _ShellState extends State<Shell> {
   bool locationBlocked = false;
   List<Row_> invites = [];
   List<Row_> priceJobs = [];
+  final prices = <String, ValueNotifier<int>>{};
   double average = 0;
   int ratings = 0;
 
@@ -215,6 +217,14 @@ class _ShellState extends State<Shell> {
   Future<void> loadPhotos() async {
     try {
       final found = <String, String>{};
+      for (final j in priceJobs) {
+        final path = j['business_photo'] as String?;
+        if (path == null) continue;
+        signed[path] ??= await db.storage
+            .from('business-files')
+            .createSignedUrl(path, 604800);
+        found[j['delivery_id'] as String] = signed[path]!;
+      }
       for (final row in await db.rpc('delivery_business_photos') as List) {
         final path = row['avatar_path'] as String;
         signed[path] ??= await db.storage
@@ -366,40 +376,32 @@ class _ShellState extends State<Shell> {
       ? '${online.inMinutes} mins'
       : '${(online.inMinutes / 60).toStringAsFixed(1)} hrs';
 
-  /// A business's price: take it, ask for a bit more, or pass.
+  /// A business's price: take it, ask for another, or pass.
   Widget offerCard(Row_ j) {
-    final price = j['price'] as int;
-    final mine = j['mine'] as int?;
-    Future<void> offer(int? amount) async {
-      await run('offer_price', {'p_delivery': j['delivery_id'], 'p_price': amount});
-      if (mounted) load();
-    }
+    final id = j['delivery_id'] as String;
+    final asked = j['price'] as int;
+    final price = prices.putIfAbsent('$id:$asked', () => ValueNotifier(asked));
+    Future<void> send(int? amount) =>
+        run('offer_price', {'p_delivery': id, 'p_price': amount});
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: softCard(),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(naira(price),
-            style: const TextStyle(color: navy, fontSize: 26, fontWeight: FontWeight.w800)),
-        Text('${j['business']}\n${j['pickup']} → ${j['dropoff']}',
-            style: const TextStyle(color: navy)),
-        const SizedBox(height: 10),
-        if (mine != null)
-          Text('You offered ${naira(mine)}. Waiting for the business.',
-              style: const TextStyle(color: muted))
-        else ...[
-          FilledButton(
-              onPressed: busy ? null : () => offer(price),
-              child: Text('Accept ${naira(price)}')),
-          Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
-            for (final extra in const [200, 500, 1000])
-              OutlinedButton(
-                  onPressed: busy ? null : () => offer(price + extra),
-                  child: Text(naira(price + extra))),
-          ]),
-          TextButton(onPressed: busy ? null : () => offer(null), child: const Text('Decline')),
-        ],
-      ]),
+      child: OfferBox(
+        job: j,
+        photo: photos[id],
+        price: price,
+        busy: busy,
+        send: send,
+        onDetails: () async {
+          await Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) =>
+                      OfferDetails(job: j, photo: photos[id], price: price, send: send)));
+          if (mounted) load();
+        },
+      ),
     );
   }
 
