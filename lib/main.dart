@@ -6,8 +6,8 @@ import 'home.dart';
 import 'motion.dart';
 
 const purple = Color(0xFF8C5CCC);
-const navy = Color(0xFF241238);
-const background = Color(0xFFF7F3FE);
+const navy = Color(0xFF1C1C1E);
+const background = Color(0xFFFFFFFF);
 const orange = Color(0xFFF26A4B);
 const amber = Color(0xFFF59E0B);
 const blue = Color(0xFF8C5CCC);
@@ -25,7 +25,22 @@ Future<void> main() async {
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       fontFamily: 'Jakarta',
-      colorScheme: ColorScheme.fromSeed(seedColor: purple, primary: purple),
+      // Plain whites and greys, with no purple tint. Buttons stay purple.
+      colorScheme: ColorScheme.fromSeed(seedColor: purple, primary: purple).copyWith(
+        surface: Colors.white,
+        onSurface: const Color(0xFF1C1C1E),
+        onSurfaceVariant: const Color(0xFF6B6B6F),
+        surfaceTint: Colors.transparent,
+        surfaceContainerLowest: Colors.white,
+        surfaceContainerLow: Colors.white,
+        surfaceContainer: Colors.white,
+        surfaceContainerHigh: Colors.white,
+        surfaceContainerHighest: const Color(0xFFF0F1F1),
+        secondaryContainer: const Color(0xFFF0F1F1),
+        onSecondaryContainer: const Color(0xFF1C1C1E),
+        outline: const Color(0xFFB9BABD),
+        outlineVariant: const Color(0xFFE3E4E5),
+      ),
       scaffoldBackgroundColor: background,
       pageTransitionsTheme: const PageTransitionsTheme(
           builders: {TargetPlatform.android: SlideFade()}),

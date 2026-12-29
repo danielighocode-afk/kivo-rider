@@ -12,7 +12,7 @@ enum JobState {
   inProgress('In Progress', Color(0xFF8C5CCC)),
   pending('Pending', Color(0xFFD97706)),
   failed('Failed', Color(0xFFDC2626)),
-  cancelled('Cancelled', Color(0xFF6B6880));
+  cancelled('Cancelled', Color(0xFF6B6B6F));
 
   const JobState(this.label, this.color);
   final String label;

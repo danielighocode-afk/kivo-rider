@@ -106,7 +106,7 @@ class _Painter extends CustomPainter {
     final max = peak == 0 ? 1000.0 : peak * 1.15;
 
     final grid = Paint()
-      ..color = const Color(0x1F6B6880)
+      ..color = const Color(0x1F6B6B6F)
       ..strokeWidth = 1;
     for (var g = 0; g <= 3; g++) {
       final y = bottom - (bottom - top) * g / 3;

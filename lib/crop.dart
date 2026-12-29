@@ -64,9 +64,9 @@ class _CropPageState extends State<CropPage> {
           Matrix4.translationValues((side - width) / 2, (side - height) / 2, 0));
     }
     return Scaffold(
-      backgroundColor: const Color(0xFF241238),
+      backgroundColor: const Color(0xFF1C1C1E),
       appBar: AppBar(
-          backgroundColor: const Color(0xFF241238),
+          backgroundColor: const Color(0xFF1C1C1E),
           foregroundColor: Colors.white,
           title: const Text('Crop photo')),
       body: SafeArea(
@@ -121,7 +121,7 @@ class _Circle extends CustomPainter {
           ..fillType = PathFillType.evenOdd
           ..addRect(rect)
           ..addOval(rect),
-        Paint()..color = const Color(0xB312102A));
+        Paint()..color = const Color(0xB3000000));
     canvas.drawOval(
         rect.deflate(1),
         Paint()

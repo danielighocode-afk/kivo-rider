@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 const ink = Color(0xFF141414);
-const lilac = Color(0xFFF3F0FB);
+const lilac = Color(0xFFF0F1F1);
 const _line = Color(0xFFC9C9CF);
 const categories = ['Restaurant', 'Supermarket', 'Pharmacy', 'Online vendor', 'Other'];
 

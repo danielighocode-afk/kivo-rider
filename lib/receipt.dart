@@ -60,8 +60,8 @@ class ReceiptScreen extends StatefulWidget {
 
 class _ReceiptScreenState extends State<ReceiptScreen> {
   static const _purple = Color(0xFF8C5CCC);
-  static const _ink = Color(0xFF241238);
-  static const _grey = Color(0xFF6B6880);
+  static const _ink = Color(0xFF1C1C1E);
+  static const _grey = Color(0xFF6B6B6F);
 
   final _paper = GlobalKey();
   bool _busy = false;
@@ -136,7 +136,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   /// Always dark ink on white, so the saved copy reads well in any theme.
   Widget _receipt() {
     final r = widget.receipt;
-    const rule = Divider(height: 24, color: Color(0xFFD9D4EC));
+    const rule = Divider(height: 24, color: Color(0xFFE3E4E5));
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.all(22),
@@ -181,7 +181,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               DecoratedBox(
                 decoration: const BoxDecoration(boxShadow: [
-                  BoxShadow(color: Color(0x1F8C5CCC), blurRadius: 18, offset: Offset(0, 6))
+                  BoxShadow(color: Color(0x1A000000), blurRadius: 18, offset: Offset(0, 6))
                 ]),
                 child: RepaintBoundary(key: _paper, child: _receipt()),
               ),

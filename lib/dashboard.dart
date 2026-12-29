@@ -5,14 +5,14 @@ import 'main.dart';
 import 'motion.dart';
 
 const green = Color(0xFF16A34A);
-const muted = Color(0xFF6B6880);
-const lavender = Color(0xFFF1EAFB);
+const muted = Color(0xFF6B6B6F);
+const lavender = Color(0xFFF0F1F1);
 
 BoxDecoration softCard({Color color = Colors.white, double radius = 20}) => BoxDecoration(
     color: color,
     borderRadius: BorderRadius.circular(radius),
     boxShadow: const [
-      BoxShadow(color: Color(0x148C5CCC), blurRadius: 16, offset: Offset(0, 6))
+      BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 6))
     ]);
 
 /// One line in "Your Activity".
@@ -111,9 +111,9 @@ class EarningsCard extends StatelessWidget {
           gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFF6F2FF), Color(0xFFE7DCFF)]),
+              colors: [Color(0xFFF6F6F7), Color(0xFFECEDEE)]),
           boxShadow: const [
-            BoxShadow(color: Color(0x268C5CCC), blurRadius: 18, offset: Offset(0, 8))
+            BoxShadow(color: Color(0x1A000000), blurRadius: 18, offset: Offset(0, 8))
           ],
         ),
         child: Stack(children: [
@@ -305,7 +305,7 @@ class _CityPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final ground = size.height - 14;
-    final building = Paint()..color = const Color(0xFFE4DBFB);
+    final building = Paint()..color = const Color(0xFFE4E5E6);
     const heights = [52.0, 78.0, 62.0, 104.0, 86.0, 122.0, 70.0, 96.0, 58.0, 84.0, 48.0];
     final step = size.width / (heights.length + 2);
     for (var i = 0; i < heights.length; i++) {
@@ -326,7 +326,7 @@ class _CityPainter extends CustomPainter {
         Offset(size.width * 0.04, ground),
         Offset(size.width * 0.96, ground),
         Paint()
-          ..color = const Color(0xFFD8CCF8)
+          ..color = const Color(0xFFD9DADB)
           ..strokeWidth = 2);
   }
 

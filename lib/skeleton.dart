@@ -30,7 +30,7 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
           height: widget.height,
           width: widget.width,
           decoration: BoxDecoration(
-              color: const Color(0xFFE5DEF8),
+              color: const Color(0xFFEAEBEC),
               borderRadius: BorderRadius.circular(widget.radius)),
         ),
       );

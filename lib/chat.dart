@@ -212,7 +212,7 @@ class _ChatScreenState extends State<ChatScreen> {
         style: const TextStyle(color: _purple, fontWeight: FontWeight.w800));
     Widget circle(ImageProvider? image) => CircleAvatar(
           radius: 20,
-          backgroundColor: const Color(0xFFF1EAFB),
+          backgroundColor: const Color(0xFFF0F1F1),
           foregroundImage: image,
           child: initial,
         );
