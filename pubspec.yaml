@@ -27,6 +27,12 @@ flutter:
   assets:
     - assets/images/
   fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
     - family: Jakarta
       fonts:
         - asset: assets/fonts/PlusJakartaSans-600.ttf

@@ -10,6 +10,7 @@ import 'job.dart';
 import 'location.dart';
 import 'main.dart';
 import 'motion.dart';
+import 'notifications.dart';
 import 'offer.dart';
 import 'profile.dart';
 import 'verify.dart';
@@ -46,6 +47,7 @@ class _ShellState extends State<Shell> {
   final prices = <String, ValueNotifier<int>>{};
   double average = 0;
   int ratings = 0;
+  int unread = 0;
 
   @override
   void initState() {
@@ -146,6 +148,10 @@ class _ShellState extends State<Shell> {
               params: {'p_user': db.auth.currentUser!.id}) as List).first as Map;
           average = (r['average'] as num?)?.toDouble() ?? 0;
           ratings = r['total'] as int;
+        } catch (_) {}
+        try {
+          unread =
+              (await db.from('notifications').select('id').eq('read', false).limit(100)).length;
         } catch (_) {}
         final sessions = await db.from('rider_sessions').select().or(
             'ended_at.is.null,ended_at.gte.${midnight.toUtc().toIso8601String()}');
@@ -473,10 +479,12 @@ class _ShellState extends State<Shell> {
       HomeHeader(
         name: '${me?['name']}'.split(' ').first,
         photo: riderImage(me?['avatar_path'] as String?, photo),
-        alert: requests.isNotEmpty,
-        onBell: () => requests.isEmpty
-            ? toast(context, 'No new requests.')
-            : setState(() => tab = 1),
+        alert: unread > 0,
+        onBell: () async {
+          await Navigator.push<void>(context,
+              MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()));
+          if (mounted) load();
+        },
         onProfile: () => setState(() => tab = 3),
       ),
       const SizedBox(height: 14),

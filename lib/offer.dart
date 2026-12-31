@@ -27,72 +27,102 @@ class OfferBox extends StatelessWidget {
   final Future<void> Function(int? amount) send;
   final VoidCallback? onDetails;
 
-  Widget _round(IconData icon, String tip, VoidCallback? onTap) => IconButton.filledTonal(
-      tooltip: tip, iconSize: 28, onPressed: onTap, icon: Icon(icon));
+  Widget _round(IconData icon, String tip, VoidCallback? onTap) => IconButton.filled(
+      tooltip: tip,
+      style: IconButton.styleFrom(
+          backgroundColor: orange,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: orange.withValues(alpha: .35),
+          disabledForegroundColor: Colors.white,
+          fixedSize: const Size.square(58)),
+      iconSize: 30,
+      onPressed: onTap,
+      icon: Icon(icon));
+
+  String _whole(int amount) => naira(amount).split('.').first;
 
   @override
   Widget build(BuildContext context) {
     final asked = job['price'] as int;
     final mine = job['mine'] as int?;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        CircleAvatar(
-          radius: 26,
-          backgroundColor: lavender,
-          foregroundImage: photo == null ? null : NetworkImage(photo!),
-          child: const Icon(Icons.storefront_rounded, color: muted),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text('${job['business']}',
-              style: const TextStyle(color: navy, fontSize: 17, fontWeight: FontWeight.w800)),
-        ),
-      ]),
-      const SizedBox(height: 8),
-      Text('${job['pickup']} → ${job['dropoff']}', style: const TextStyle(color: navy)),
-      if (onDetails != null)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-              onPressed: onDetails,
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('View details')),
-        ),
-      const SizedBox(height: 10),
-      if (mine != null)
-        Text('You offered ${naira(mine)}. Waiting for the business.',
-            textAlign: TextAlign.center, style: const TextStyle(color: muted))
-      else
-        ValueListenableBuilder<int>(
-          valueListenable: price,
-          builder: (context, value, _) =>
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: lavender, borderRadius: BorderRadius.circular(24)),
-              child: Row(children: [
-                _round(Icons.remove_rounded, 'Lower price',
-                    busy || value <= 100 ? null : () => price.value -= 100),
-                Expanded(
-                  child: Column(children: [
-                    Text(naira(value),
-                        style: const TextStyle(
-                            color: navy, fontSize: 22, fontWeight: FontWeight.w800)),
-                    Text(value == asked ? "Business's price" : 'Your price',
-                        style: const TextStyle(color: muted, fontSize: 12)),
-                  ]),
+      Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+            color: lavender,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: const Color(0xFFE3E4E5))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration:
+                BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: lavender,
+                  foregroundImage: photo == null ? null : NetworkImage(photo!),
+                  child: const Icon(Icons.storefront_rounded, color: muted),
                 ),
-                _round(Icons.add_rounded, 'Raise price', busy ? null : () => price.value += 100),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('${job['business']}',
+                      style: const TextStyle(
+                          color: navy, fontSize: 17, fontWeight: FontWeight.w800)),
+                ),
               ]),
+              const SizedBox(height: 8),
+              Text('${job['pickup']} \u2192 ${job['dropoff']}',
+                  style: const TextStyle(color: navy)),
+              if (onDetails != null)
+                TextButton.icon(
+                    onPressed: onDetails,
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('View details')),
+            ]),
+          ),
+          if (mine == null)
+            ValueListenableBuilder<int>(
+              valueListenable: price,
+              builder: (context, value, _) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                child: Row(children: [
+                  _round(Icons.remove_rounded, 'Lower price',
+                      busy || value <= 100 ? null : () => price.value -= 100),
+                  Expanded(
+                    child: Column(children: [
+                      Text(_whole(value),
+                          style: const TextStyle(
+                              fontFamily: 'Inter',
+                              color: navy,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w700)),
+                      Text(value == asked ? "Business's price" : 'Your price',
+                          style: const TextStyle(fontFamily: 'Inter', color: muted)),
+                    ]),
+                  ),
+                  _round(Icons.add_rounded, 'Raise price', busy ? null : () => price.value += 100),
+                ]),
+              ),
             ),
-            const SizedBox(height: 10),
-            FilledButton(
-                onPressed: busy ? null : () => send(value),
-                child: Text(value == asked ? 'Accept ${naira(value)}' : 'Send ${naira(value)}')),
-          ]),
-        ),
-      if (mine == null)
+        ]),
+      ),
+      const SizedBox(height: 12),
+      if (mine != null)
+        Text('You offered ${_whole(mine)}. Waiting for the business.',
+            textAlign: TextAlign.center, style: const TextStyle(color: muted))
+      else ...[
+        FilledButton(
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(64),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                textStyle: const TextStyle(
+                    fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.w600)),
+            onPressed: busy ? null : () => send(price.value),
+            child: const Text('Offer your price')),
         TextButton(onPressed: busy ? null : () => send(null), child: const Text('Decline')),
+      ],
     ]);
   }
 }
