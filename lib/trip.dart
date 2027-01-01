@@ -13,6 +13,7 @@ import 'dashboard.dart' show lavender;
 import 'job.dart';
 import 'location.dart';
 import 'main.dart';
+import 'offline.dart';
 import 'nav.dart';
 import 'voice.dart';
 import 'skeleton.dart';
@@ -78,6 +79,7 @@ class _TripState extends State<Trip> {
   @override
   void initState() {
     super.initState();
+    deliveriesOpen++;
     load();
     loadPhoto();
     track();
@@ -103,6 +105,7 @@ class _TripState extends State<Trip> {
 
   @override
   void dispose() {
+    deliveriesOpen--;
     watch?.cancel();
     gps?.cancel();
     sensor?.cancel();

@@ -60,6 +60,8 @@ Future<void> openReceipt(BuildContext context, Row_ j, {bool replace = false}) a
         price: naira(j['fee'] as num),
       ),
       onHome: () => goHome.value++,
+      // Only a delivery just finished replaces its screen with the receipt.
+      celebrate: replace,
     ),
   );
   if (!navigator.mounted) return;

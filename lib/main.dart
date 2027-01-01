@@ -4,6 +4,7 @@ import 'auth.dart';
 import 'google.dart';
 import 'home.dart';
 import 'motion.dart';
+import 'offline.dart';
 
 const purple = Color(0xFF8C5CCC);
 const navy = Color(0xFF1C1C1E);
@@ -57,6 +58,7 @@ Future<void> main() async {
           border: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(16)))),
     ),
+    builder: (context, child) => OfflineGate(child: child!),
     home: const Splash(),
   ));
 }

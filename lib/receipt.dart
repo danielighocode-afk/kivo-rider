@@ -6,6 +6,7 @@ import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:gal/gal.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'success.dart';
 
 /// Everything about one finished delivery.
 class Receipt {
@@ -46,9 +47,13 @@ class Receipt {
 
 /// The end of a delivery: the receipt, which can be saved.
 class ReceiptScreen extends StatefulWidget {
-  const ReceiptScreen(this.receipt, {super.key, this.onHome, this.onReport});
+  const ReceiptScreen(this.receipt,
+      {super.key, this.onHome, this.onReport, this.celebrate = false});
 
   final Receipt receipt;
+
+  /// True right after delivering, so the tick animates.
+  final bool celebrate;
 
   /// Runs before returning to the first screen.
   final VoidCallback? onHome;
@@ -145,12 +150,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             style: TextStyle(color: _purple, fontSize: 26, fontWeight: FontWeight.w800)),
         const Text('Delivery receipt', style: TextStyle(color: _grey)),
         const SizedBox(height: 14),
-        const CircleAvatar(
-            radius: 26,
-            backgroundColor: Color(0xFF16A34A),
-            child: Icon(Icons.check_rounded, color: Colors.white, size: 34)),
-        const SizedBox(height: 8),
-        const Text('Delivery completed',
+        SuccessTick(celebrate: widget.celebrate),
+        const Text('Delivery successful',
             style: TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         Text(r.price,
